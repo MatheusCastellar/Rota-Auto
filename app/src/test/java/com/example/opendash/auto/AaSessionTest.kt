@@ -46,6 +46,8 @@ class AaSessionTest {
                 val peer=Peer(socket,SingleKeyKeyManager(app)); peer.authenticate()
                 peer.send(0,5,byteArrayOf())
                 assertTrue(Control.ServiceDiscoveryResponse.parseFrom(peer.receive(0,6)).servicesList.any { it.id==7 })
+                peer.send(6,7,byteArrayOf(),control=true)
+                assertEquals(Common.MessageStatus.STATUS_INVALID_CHANNEL, Control.ChannelOpenResponse.parseFrom(peer.receive(6,8)).status)
                 fun open():Media.MicrophoneResponse {
                     peer.send(7,0x8005,Media.MicrophoneRequest.newBuilder().setOpen(true).setMaxUnacked(1).build().toByteArray())
                     return Media.MicrophoneResponse.parseFrom(peer.receive(7,0x8006))

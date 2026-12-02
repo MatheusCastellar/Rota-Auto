@@ -195,6 +195,15 @@ internal class AaSession(private val context:Context,private val listener:Listen
         }
     }
     private fun dispatch(channel:Int,flags:Int,type:Int,data:ByteArray) {
+        // Music stays on the phone. In direct-output mode speech does too.
+        if (channel == 6 || (channel == 4 && phoneAudio)) {
+            if (flags and 4 != 0 && type == 7) {
+                listener.diagnostic("Abertura recusada: áudio direto no celular · canal=$channel")
+                send(channel,8,Control.ChannelOpenResponse.newBuilder()
+                    .setStatus(Common.MessageStatus.STATUS_INVALID_CHANNEL).build())
+            }
+            return
+        }
         if(type!=0 && type!=1 && type!=11 && type!=12 && type!=0x8004)
             listener.diagnostic("AA recebeu canal=$channel tipo=0x${type.toString(16)} tamanho=${data.size}")
         if(channel==0 || flags and 4!=0) {
@@ -271,7 +280,7 @@ internal class AaSession(private val context:Context,private val listener:Listen
             }.onFailure { listener.diagnostic("AA ignorou metadados de mídia inválidos") }
             return
         }
-        if(channel !in listOf(2,4,5,6)) return
+        if(channel !in listOf(2,4,5)) return
         when(type) {
             0x8000 -> {
                 if(channel==2) stage="configuração do canal de vídeo"
