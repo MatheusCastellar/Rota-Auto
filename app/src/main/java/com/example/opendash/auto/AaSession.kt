@@ -3,6 +3,8 @@ package com.example.opendash.auto
 import android.content.Context
 import android.os.SystemClock
 import com.andrerinas.openheadunit.aap.protocol.proto.*
+import com.andrerinas.openheadunit.aap.protocol.proto.Control.AudioFocusRequestNotification.AudioFocusRequestType as FocusRequest
+import com.andrerinas.openheadunit.aap.protocol.proto.Control.AudioFocusNotification.AudioFocusStateType as FocusState
 import com.andrerinas.openheadunit.ssl.SingleKeyKeyManager
 import com.andrerinas.openheadunit.aap.MicSessionController
 import com.google.protobuf.MessageLite
@@ -221,8 +223,13 @@ internal class AaSession(private val context:Context,private val listener:Listen
                 11 -> send(0,12,Control.PingResponse.newBuilder().setTimestamp(Control.PingRequest.parseFrom(data).timestamp).build())
                 13 -> send(0,14,Control.NavFocusNotification.newBuilder().setFocusType(Control.NavFocusType.NAV_FOCUS_PROJECTED).build())
                 18 -> {
-                    val release=Control.AudioFocusRequestNotification.parseFrom(data).request==Control.AudioFocusRequestNotification.AudioFocusRequestType.RELEASE
-                    send(0,19,Control.AudioFocusNotification.newBuilder().setFocusState(if(release) Control.AudioFocusNotification.AudioFocusStateType.STATE_LOSS else Control.AudioFocusNotification.AudioFocusStateType.STATE_GAIN).setUnsolicited(false).build())
+                    val state = when (Control.AudioFocusRequestNotification.parseFrom(data).request) {
+                        FocusRequest.GAIN -> FocusState.STATE_GAIN
+                        FocusRequest.GAIN_TRANSIENT -> FocusState.STATE_GAIN_TRANSIENT
+                        FocusRequest.GAIN_TRANSIENT_MAY_DUCK -> FocusState.STATE_GAIN_TRANSIENT_GUIDANCE_ONLY
+                        else -> FocusState.STATE_LOSS
+                    }
+                    send(0,19,Control.AudioFocusNotification.newBuilder().setFocusState(state).setUnsolicited(false).build())
                 }
                 15 -> {
                     val reason=Control.ByeByeRequest.parseFrom(data).reason.name
@@ -298,6 +305,13 @@ internal class AaSession(private val context:Context,private val listener:Listen
             0,1 -> {
                 val start=if(type==0) 8 else 0
                 require(data.size>=start)
+                // SYSTEM is advertised for projection compatibility, even when the
+                // phone owns playback. Return the credit without opening AudioTrack.
+                if (channel == 5 && phoneAudio) {
+                    if (type == 0) send(channel,0x8004,Media.Ack.newBuilder()
+                        .setSessionId(sessions[channel] ?: 0).setAck(1).build())
+                    return
+                }
                 val payload=data.copyOfRange(start,data.size)
                 if(channel==2) listener.video(payload,if(type==0) ByteBuffer.wrap(data,0,8).long else 0,type==1)
                 else if(type==0) {

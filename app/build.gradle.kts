@@ -6,8 +6,8 @@ android {
         applicationId = "br.com.matheus.rotalivre.auto"
         minSdk = 29
         targetSdk = 35
-        versionCode = 52
-        versionName = "0.1.51"
+        versionCode = 53
+        versionName = "0.1.52"
         testInstrumentationRunner = "com.example.opendash.auto.UpdateSmokeInstrumentation"
     }
     buildFeatures { buildConfig = true }

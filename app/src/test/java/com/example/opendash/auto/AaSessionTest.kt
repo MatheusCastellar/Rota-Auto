@@ -31,13 +31,14 @@ class AaSessionTest {
             }
             override fun stop() { stopped.incrementAndGet() }
         }
+        val playedAudio=java.util.concurrent.atomic.AtomicInteger()
         val session=AaSession(app,object:AaSession.Listener {
             override fun status(message:String) {}
             override fun video(data:ByteArray,timeUs:Long,config:Boolean) {}
-            override fun audio(channel:Int,data:ByteArray) {}
+            override fun audio(channel:Int,data:ByteArray) { playedAudio.incrementAndGet() }
             override fun audioStop(channel:Int) {}
             override fun ended(error:String?) {}
-        },true,{capture})
+        },true,{capture},phoneAudio=true)
         val server=ServerSocket().apply { reuseAddress=true; soTimeout=10000; bind(InetSocketAddress("127.0.0.1",5277)) }
         try {
             session.start()
@@ -48,6 +49,18 @@ class AaSessionTest {
                 assertTrue(Control.ServiceDiscoveryResponse.parseFrom(peer.receive(0,6)).servicesList.any { it.id==7 })
                 peer.send(6,7,byteArrayOf(),control=true)
                 assertEquals(Common.MessageStatus.STATUS_INVALID_CHANNEL, Control.ChannelOpenResponse.parseFrom(peer.receive(6,8)).status)
+                peer.send(5,0x8001,Media.Start.newBuilder().setSessionId(82).setConfigurationIndex(0).build().toByteArray())
+                repeat(8) {
+                    peer.send(5,0,ByteArray(40))
+                    val ack=Media.Ack.parseFrom(peer.receive(5,0x8004))
+                    assertEquals(82,ack.sessionId)
+                    assertEquals(1,ack.ack)
+                }
+                assertEquals(0,playedAudio.get())
+                val request=Control.AudioFocusRequestNotification.AudioFocusRequestType.GAIN_TRANSIENT_MAY_DUCK
+                peer.send(0,18,Control.AudioFocusRequestNotification.newBuilder().setRequest(request).build().toByteArray())
+                assertEquals(Control.AudioFocusNotification.AudioFocusStateType.STATE_GAIN_TRANSIENT_GUIDANCE_ONLY,
+                    Control.AudioFocusNotification.parseFrom(peer.receive(0,19)).focusState)
                 fun open():Media.MicrophoneResponse {
                     peer.send(7,0x8005,Media.MicrophoneRequest.newBuilder().setOpen(true).setMaxUnacked(1).build().toByteArray())
                     return Media.MicrophoneResponse.parseFrom(peer.receive(7,0x8006))
