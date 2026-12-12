@@ -190,6 +190,15 @@ class AaSessionTest {
                 assertFalse(session.tap(760,440))
                 peer.send(3,0x8002,Input.KeyBindingRequest.newBuilder().addKeycodes(23).addKeycodes(66).addKeycodes(187).addKeycodes(65536).build().toByteArray())
                 peer.receive(3,0x8003)
+                assertFalse("No projected toggle unless the peer requested it",session.playPause())
+                peer.send(3,0x8002,Input.KeyBindingRequest.newBuilder().addAllKeycodes(listOf(23,66,85,187,65536)).build().toByteArray())
+                peer.receive(3,0x8003)
+                assertTrue(session.playPause())
+                for(down in listOf(true,false)) {
+                    val toggle=Input.InputReport.parseFrom(peer.receive(3,0x8001)).keyEvent.getKeys(0)
+                    assertEquals(85,toggle.keycode)
+                    assertEquals(down,toggle.down)
+                }
                 session.touch(0,400,240)
                 val touch=Input.InputReport.parseFrom(peer.receive(3,0x8001)).touchEvent
                 assertEquals(400,touch.getPointerData(0).x); assertEquals(240,touch.getPointerData(0).y)

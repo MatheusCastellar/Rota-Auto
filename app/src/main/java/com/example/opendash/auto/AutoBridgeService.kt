@@ -147,7 +147,9 @@ class AutoBridgeService:Service() {
             disconnectPanel(); panelStop?.join(); connectPanelIfReady()
         }
     }
-    private val mediaControls by lazy { BikeMediaControls(this) { (phoneMicrophone || microphoneForeground) && aa?.key(84)==true } }
+    private val mediaControls by lazy { BikeMediaControls(this, projectedPlayPause={ aa?.playPause()==true }) {
+        (phoneMicrophone || microphoneForeground) && aa?.key(84)==true
+    } }
     private val playbackMonitor by lazy { PhonePlaybackMonitor(this) { playing ->
         dash.musicPlaying=playing
         ConnectionDiagnostics.event("Mídia no celular: ${if(playing) "tocando" else "pausada"}")
@@ -624,7 +626,11 @@ class AutoBridgeService:Service() {
                 publishControls(if(sent) "${command.panelLabel} enviado ao Android Auto" else "Android Auto indisponível")
                 if(sent) appToggle.opened(command)
                 if(sent && command==BikeCommand.OPEN_SPOTIFY) openSpotifyPlayer()
-            } else publishControls(mediaControls.execute(if(command.requestsVoice) BikeCommand.VOICE else command))
+            } else {
+                val result=mediaControls.execute(if(command.requestsVoice) BikeCommand.VOICE else command)
+                if(command==BikeCommand.PLAY_PAUSE) ConnectionDiagnostics.event(result)
+                publishControls(result)
+            }
             panelFeedback(command.panelLabel)
         }
         catch(e:Exception) { ConnectionDiagnostics.event("Controle de mídia: ${e.javaClass.simpleName}"); publishControls("Não foi possível enviar o comando ao reprodutor do celular") }

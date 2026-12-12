@@ -5,12 +5,13 @@ import android.media.AudioManager
 import android.os.SystemClock
 import android.view.KeyEvent
 
-/** The phone's media session owns music; no media keys or volume go through AA. */
-internal class BikeMediaControls(context:Context,private val assistant:()->Boolean) {
+/** Only the play/pause key may use projection. Playback and volume stay on the phone. */
+internal class BikeMediaControls(context:Context,private val projectedPlayPause:()->Boolean={false},private val assistant:()->Boolean) {
     private val audio=context.getSystemService(AudioManager::class.java)
     fun execute(action:TripperControls.Action)=execute(BikeControlLayout.default(false,action))
     fun execute(command:BikeCommand):String = when(command) {
-        BikeCommand.PLAY_PAUSE -> media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,"Play / pause enviado")
+        BikeCommand.PLAY_PAUSE -> if(projectedPlayPause()) "Play / pause enviado ao Android Auto"
+            else media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,"Play / pause enviado ao celular")
         BikeCommand.PREVIOUS -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS,"Faixa anterior enviada")
         BikeCommand.NEXT -> media(KeyEvent.KEYCODE_MEDIA_NEXT,"Próxima faixa enviada")
         BikeCommand.VOLUME_UP -> volume(AudioManager.ADJUST_RAISE)

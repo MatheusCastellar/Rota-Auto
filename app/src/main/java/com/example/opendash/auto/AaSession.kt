@@ -2,6 +2,7 @@ package com.example.opendash.auto
 
 import android.content.Context
 import android.os.SystemClock
+import android.view.KeyEvent
 import com.andrerinas.openheadunit.aap.protocol.proto.*
 import com.andrerinas.openheadunit.aap.protocol.proto.Control.AudioFocusRequestNotification.AudioFocusRequestType as FocusRequest
 import com.andrerinas.openheadunit.aap.protocol.proto.Control.AudioFocusNotification.AudioFocusStateType as FocusState
@@ -35,6 +36,7 @@ internal class AaSession(private val context:Context,private val listener:Listen
     @Volatile private var closed=false
     @Volatile private var ready=false
     @Volatile private var inputReady=false
+    @Volatile private var playPauseBound=false
     @Volatile private var socket:Socket?=null
     private lateinit var engine:SSLEngine
     private lateinit var input:InputStream
@@ -254,7 +256,9 @@ internal class AaSession(private val context:Context,private val listener:Listen
             return
         }
         if(channel==3 && type==0x8002) {
-            listener.diagnostic("AA teclas solicitadas: ${Input.KeyBindingRequest.parseFrom(data).keycodesList.joinToString()}")
+            val keys=Input.KeyBindingRequest.parseFrom(data).keycodesList
+            listener.diagnostic("AA teclas solicitadas: ${keys.joinToString()}")
+            playPauseBound=KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE in keys
             inputReady=true
             send(3,0x8003,Input.BindingResponse.newBuilder().setStatus(Common.MessageStatus.STATUS_SUCCESS).build()); return
         }
@@ -385,6 +389,8 @@ internal class AaSession(private val context:Context,private val listener:Listen
             } catch(_:Exception) { if(!closed) close() }
         }
     }
+    fun playPause():Boolean = playPauseBound && key(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+
     fun key(code:Int):Boolean {
         if(!ready || !inputReady || closed) return false
         return enqueueInput {

@@ -24,6 +24,19 @@ class RecordingVolumeAudioManager:ShadowAudioManager() {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29,35],shadows=[RecordingVolumeAudioManager::class])
 class BikeMediaControlsTest {
+    @Test fun acceptedProjectedToggleIsNeverRepeatedOnThePhone() {
+        val app=RuntimeEnvironment.getApplication()
+        val shadow=Shadows.shadowOf(app.getSystemService(AudioManager::class.java))
+        shadow.clearDispatchedMediaKeyEvents()
+        var bound=true
+        val controls=BikeMediaControls(app, projectedPlayPause={ bound }) { false }
+        controls.execute(BikeCommand.PLAY_PAUSE)
+        assertTrue(shadow.dispatchedMediaKeyEvents.isEmpty())
+        bound=false
+        controls.execute(BikeCommand.PLAY_PAUSE)
+        assertEquals(listOf(KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP),shadow.dispatchedMediaKeyEvents.map { it.action })
+        assertTrue(shadow.dispatchedMediaKeyEvents.all { it.keyCode==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE })
+    }
     @Test fun physicalButtonsGoToPhonePlayerAndVoiceRemainsAnAssignableAction() {
         val app=RuntimeEnvironment.getApplication()
         val audio=app.getSystemService(AudioManager::class.java)
