@@ -48,16 +48,47 @@ Use **Disconnect** to leave Android Auto running on your phone, or **Stop all** 
 
 In **Settings → Bike connection**, choose **Automatic** (default), **Gradual** or **Custom** (2–32 seconds). The app keeps retrying a saved bike and dashboard authentication until connected or stopped. Optional **Auto stop** stops both services after 2–30 minutes without seeing the bike’s network. Detecting it resets the timer even before connection. Android Wi-Fi scan limits can delay detection.
 
+<table>
+  <tr><th>Settings</th><th>Reconnection and auto stop</th><th>Frame rate and bitrate</th></tr>
+  <tr>
+    <td><a href="docs/images/app-settings.png"><img src="docs/images/app-settings.png" width="240" alt="Settings"></a></td>
+    <td><a href="docs/images/app-connection.png"><img src="docs/images/app-connection.png" width="240" alt="Reconnection and auto stop"></a></td>
+    <td><a href="docs/images/app-video.png"><img src="docs/images/app-video.png" width="240" alt="Frame rate and bitrate"></a></td>
+  </tr>
+</table>
+
+## Handlebar controls
+
+Assign actions separately for the map and media controls. The command wheel can show your shortcuts when you switch profiles. The profile names and button assignments below are examples.
+
+<table>
+  <tr><th>Profiles and modes</th><th>Button actions</th><th>Command wheel</th></tr>
+  <tr>
+    <td><a href="docs/images/app-menu-settings.png"><img src="docs/images/app-menu-settings.png" width="240" alt="Profiles and modes"></a></td>
+    <td><a href="docs/images/app-controls.png"><img src="docs/images/app-controls.png" width="240" alt="Button actions"></a></td>
+    <td><a href="docs/images/app-command-preview.png"><img src="docs/images/app-command-preview.png" width="240" alt="Command wheel"></a></td>
+  </tr>
+</table>
+
 ## Display customization
 
 The dashboard preview shows your changes as you make them. The logo and phone information widget are optional.
 
 <table>
-  <tr><th>Image and framing</th></tr>
+  <tr><th>Image and framing</th><th>Bike logo</th><th>Phone information</th></tr>
   <tr>
     <td><a href="docs/images/app-geometry-live.png"><img src="docs/images/app-geometry-live.png" width="240" alt="Image and framing"></a></td>
+    <td><a href="docs/images/app-logo-live.png"><img src="docs/images/app-logo-live.png" width="240" alt="Bike logo"></a></td>
+    <td><a href="docs/images/app-widget-live.png"><img src="docs/images/app-widget-live.png" width="240" alt="Phone information"></a></td>
   </tr>
 </table>
+
+<details>
+<summary>Android Auto taskbar</summary>
+
+<a href="docs/images/app-taskbar.png"><img src="docs/images/app-taskbar.png" width="280" alt="Android Auto taskbar"></a>
+
+</details>
 
 ## Updates
 

@@ -48,16 +48,47 @@ Use **Desconectar** para manter o Android Auto funcionando no celular ou **Parar
 
 Em **Ajustes → Conexão com a moto**, escolha **Automático** (padrão), **Gradual** ou **Personalizável** (2 a 32 segundos). O app continua tentando reconectar à moto salva e autenticar o painel até conseguir ou ser interrompido. A opção **Esqueci ligado** encerra os dois serviços após 2 a 30 minutos sem detectar a rede da moto. A contagem zera se a rede reaparecer, mesmo sem conexão. Os limites de busca do Android podem atrasar a detecção.
 
+<table>
+  <tr><th>Ajustes</th><th>Reconexão e desligamento automático</th><th>FPS e taxa de transmissão</th></tr>
+  <tr>
+    <td><a href="docs/images/app-settings.png"><img src="docs/images/app-settings.png" width="240" alt="Ajustes"></a></td>
+    <td><a href="docs/images/app-connection.png"><img src="docs/images/app-connection.png" width="240" alt="Reconexão e desligamento automático"></a></td>
+    <td><a href="docs/images/app-video.png"><img src="docs/images/app-video.png" width="240" alt="FPS e taxa de transmissão"></a></td>
+  </tr>
+</table>
+
+## Comandos do guidão
+
+Configure os botões do mapa e da música separadamente. Ao trocar de perfil, você pode exibir o círculo de comandos com seus atalhos. Os nomes e as ações abaixo são exemplos personalizados.
+
+<table>
+  <tr><th>Perfis e modos</th><th>Ações dos botões</th><th>Círculo de comandos</th></tr>
+  <tr>
+    <td><a href="docs/images/app-menu-settings.png"><img src="docs/images/app-menu-settings.png" width="240" alt="Perfis e modos"></a></td>
+    <td><a href="docs/images/app-controls.png"><img src="docs/images/app-controls.png" width="240" alt="Ações dos botões"></a></td>
+    <td><a href="docs/images/app-command-preview.png"><img src="docs/images/app-command-preview.png" width="240" alt="Círculo de comandos"></a></td>
+  </tr>
+</table>
+
 ## Personalização do painel
 
 O simulador mostra as mudanças enquanto você ajusta a imagem. A logo e o widget de informações do celular são opcionais.
 
 <table>
-  <tr><th>Imagem e enquadramento</th></tr>
+  <tr><th>Imagem e enquadramento</th><th>Logo da moto</th><th>Informações do celular</th></tr>
   <tr>
     <td><a href="docs/images/app-geometry-live.png"><img src="docs/images/app-geometry-live.png" width="240" alt="Imagem e enquadramento"></a></td>
+    <td><a href="docs/images/app-logo-live.png"><img src="docs/images/app-logo-live.png" width="240" alt="Logo da moto"></a></td>
+    <td><a href="docs/images/app-widget-live.png"><img src="docs/images/app-widget-live.png" width="240" alt="Informações do celular"></a></td>
   </tr>
 </table>
+
+<details>
+<summary>Barra do Android Auto</summary>
+
+<a href="docs/images/app-taskbar.png"><img src="docs/images/app-taskbar.png" width="280" alt="Barra do Android Auto"></a>
+
+</details>
 
 ## Atualizações
 
