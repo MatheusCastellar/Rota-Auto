@@ -1,5 +1,119 @@
 [
   [
+    "Aguardando o nome da rede. Confira a localização precisa.",
+    "Waiting for the network name. Check precise location access.",
+    "Esperando el nombre de la red. Revisa el permiso de ubicación precisa.",
+    "नेटवर्क के नाम की प्रतीक्षा है। सटीक स्थान की अनुमति जाँचें।"
+  ],
+  [
+    "Parar tudo",
+    "Stop all",
+    "Detener todo",
+    "सब बंद करें"
+  ],
+  [
+    "Conectar a moto",
+    "Connect bike",
+    "Conectar moto",
+    "बाइक जोड़ें"
+  ],
+  [
+    "Desconectar",
+    "Disconnect",
+    "Desconectar",
+    "कनेक्शन हटाएँ"
+  ],
+  [
+    "O ícone de Wi-Fi permite escolher outra moto.",
+    "Use the Wi-Fi icon to choose another bike.",
+    "Usa el icono de Wi-Fi para elegir otra moto.",
+    "दूसरी बाइक चुनने के लिए वाई-फ़ाई आइकन दबाएँ।"
+  ],
+  [
+    "Reconexão",
+    "Reconnection",
+    "Reconexión",
+    "फिर से कनेक्ट करें"
+  ],
+  [
+    "Automático (padrão)",
+    "Automatic (default)",
+    "Automático (predeterminado)",
+    "अपने आप (डिफ़ॉल्ट)"
+  ],
+  [
+    "Gradual",
+    "Gradual",
+    "Gradual",
+    "क्रमिक"
+  ],
+  [
+    "Personalizável",
+    "Custom",
+    "Personalizable",
+    "अपनी पसंद से"
+  ],
+  [
+    "A espera varia conforme a falha.",
+    "The delay depends on the connection issue.",
+    "La espera depende del tipo de fallo.",
+    "समस्या के अनुसार इंतज़ार का समय बदलता है।"
+  ],
+  [
+    "10 tentativas a cada 2 s, 4 a cada 8 s, 1 após 16 s e as demais a cada 32 s.",
+    "10 retries at 2 s, 4 at 8 s, 1 at 16 s, then every 32 s.",
+    "10 intentos cada 2 s, 4 cada 8 s, 1 tras 16 s y el resto cada 32 s.",
+    "हर 2 सेकंड में 10 प्रयास, फिर हर 8 सेकंड में 4, 16 सेकंड बाद 1 और फिर हर 32 सेकंड में।"
+  ],
+  [
+    "Escolha a espera entre tentativas.",
+    "Set the delay between attempts.",
+    "Elige la espera entre intentos.",
+    "प्रयासों के बीच का समय चुनें।"
+  ],
+  [
+    "Intervalo",
+    "Interval",
+    "Intervalo",
+    "अंतराल"
+  ],
+  [
+    "Parar tudo após",
+    "Stop all after",
+    "Detener todo tras",
+    "इसके बाद सब बंद करें"
+  ],
+  [
+    "Esqueci ligado",
+    "Auto stop",
+    "Apagado automático",
+    "अपने आप बंद करें"
+  ],
+  [
+    "Para tudo quando o Wi-Fi da moto some. Se a rede reaparecer, a contagem zera mesmo sem conexão.",
+    "Stops everything when the bike’s Wi-Fi disappears. Seeing the network again resets the timer, even if disconnected.",
+    "Detiene todo al desaparecer el Wi-Fi de la moto. Si la red vuelve a aparecer, el tiempo se reinicia aunque no te conectes.",
+    "बाइक का वाई-फ़ाई गायब होने पर सब बंद हो जाता है। नेटवर्क फिर दिखने पर बिना कनेक्ट हुए भी टाइमर रीसेट हो जाता है।"
+  ],
+  [
+    "Ative a localização precisa para detectar o Wi-Fi da moto.",
+    "Enable precise location to detect the bike’s Wi-Fi.",
+    "Activa la ubicación precisa para detectar el Wi-Fi de la moto.",
+    "बाइक का वाई-फ़ाई खोजने के लिए सटीक स्थान चालू करें।"
+  ],
+  [
+    "s",
+    "s",
+    "s",
+    "सेकंड"
+  ],
+  [
+    "min",
+    "min",
+    "min",
+    "मिनट"
+  ],
+  [
     "Conectar",
     "Connect",
     "Conectar",

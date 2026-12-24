@@ -101,7 +101,10 @@ class PersonalizationTest {
         val c=Robolectric.buildActivity(AutoActivity::class.java).setup()
         try {
             val tree=views(c.get().window.decorView)
-            assertTrue(tree.filterIsInstance<Button>().any { it.tag=="server-gear" })
+            val shortcuts=tree.filterIsInstance<Button>().filter { it.tag=="connection-icon" }
+            assertEquals(listOf("Configurações do Android Auto","Iniciar nova conexão"),
+                shortcuts.map { it.contentDescription.toString() })
+            assertTrue(shortcuts.all { it.hasOnClickListeners() })
             assertEquals(1,tree.count { it.tag=="language-selector" })
             val gain=tree.filterIsInstance<SeekBar>().single { it.contentDescription.toString().startsWith("Ganho do assistente") }
             assertFalse(gain.isShown)

@@ -1,17 +1,22 @@
 package com.example.opendash.auto
 
 import android.content.Context
+import com.example.opendash.dash.BikeConnectionOptions
+import com.example.opendash.dash.ReconnectMode
 import org.json.JSONObject
 
 internal object SettingsImport {
     const val MAX_BYTES=131072
-    private val booleans=setOf(ProfileIdleReturn.KEY,MenuControls.ENABLED,ProfilePopup.ENABLED,VideoProfile.MANUAL,PhoneAudio.INPUT,PhoneAudio.OUTPUT,"intercom-mic","enabled","clean-projection","hide-aa-bar","panel-blur",TemporaryBar.TOGGLE,PanelWidget.ENABLED,PanelWidget.FRONT)
+    private val booleans=setOf(BikeConnectionOptions.AUTO_STOP,ProfileIdleReturn.KEY,MenuControls.ENABLED,ProfilePopup.ENABLED,VideoProfile.MANUAL,PhoneAudio.INPUT,PhoneAudio.OUTPUT,"intercom-mic","enabled","clean-projection","hide-aa-bar","panel-blur",TemporaryBar.TOGGLE,PanelWidget.ENABLED,PanelWidget.FRONT)
     private val ranges=mapOf(MenuControls.SECONDS to 3..15,MenuControls.ACTIVE to 1..3,ProfilePopup.DURATION to 1..20,PanelWidget.HEIGHT to 75..200,TemporaryBar.SECONDS to 1..30,VideoProfile.BITRATE to 100..2000,PanelWidget.SIZE to 25..200,
         PanelWidget.X to -526..526,PanelWidget.Y to -300..300,VoiceGain.PREFERENCE to 100..250, PanelLayout.DISTORTION to 0..100,
         PanelLayout.POSITION_X to -526..526,PanelLayout.POSITION_Y to -300..300,
         PanelLayout.SIZE_X to 50..150,PanelLayout.SIZE_Y to 50..150,
-        PanelLogo.SIZE to 25..200,PanelLogo.POSITION_X to -526..526,PanelLogo.POSITION_Y to -300..300)
+        PanelLogo.SIZE to 25..200,PanelLogo.POSITION_X to -526..526,PanelLogo.POSITION_Y to -300..300,
+        BikeConnectionOptions.SECONDS to BikeConnectionOptions.secondsRange,
+        BikeConnectionOptions.MINUTES to BikeConnectionOptions.minutesRange)
     private val enums=mapOf(MapDayNight.KEY to MapDayNight.modes,PanelWidget.LAYOUT to WidgetLayout.entries.map { it.name },UiLanguage.KEY to UiLanguage.codes,PanelWidget.BACKGROUND to OverlayBackground.entries.map { it.name },PanelLogo.BACKGROUND to OverlayBackground.entries.map { it.name },PanelLayout.PREFERENCE to PanelLayout.entries.map { it.name },
+        BikeConnectionOptions.MODE to ReconnectMode.entries.map { it.name },
         PanelLogo.PREFERENCE to PanelLogo.entries.map { it.name },CurveStyle.PREFERENCE to CurveStyle.entries.map { it.name },
         BlurArea.PREFERENCE to BlurArea.entries.map { it.name },MenuControls.OPENER to MenuDirection.entries.map { it.name },MenuControls.CYCLE to MenuDirection.entries.map { it.name })+
         MenuControls.bindingKeys.associateWith { MenuControls.commands.map { it.name } }

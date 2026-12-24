@@ -10,6 +10,8 @@ import android.provider.Settings
 import android.view.*
 import android.widget.*
 import com.example.opendash.dash.DashConfig
+import com.example.opendash.dash.BikeConnectionOptions
+import com.example.opendash.dash.ReconnectMode
 import kotlinx.coroutines.*
 
 class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
@@ -28,6 +30,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
     private var panelExample:OfflinePanelPreview?=null
     private lateinit var destination:EditText
     private lateinit var serverSettings:Button
+    private lateinit var bikeButton:Button
     private lateinit var gpsBubbleSwitch:Switch
     private var routeJob:Job?=null
     private var surface:Surface?=null
@@ -97,15 +100,21 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         help.addView(Button(this).apply { text="Abrir configurações do Android Auto"; isAllCaps=false; setOnClickListener { openSettings() } })
         button("Tutorial") { help.visibility=if(help.visibility==View.VISIBLE) View.GONE else View.VISIBLE }
         root.addView(help)
-        val startRow=pair("Ligar Android Auto","Parar",{ start(false) },{ AutoBridgeService.command(this,AutoBridgeService.STOP) },2f)
-        startRow.addView(Button(this).apply { text="⚙"; tag="server-gear"; contentDescription="Configurações do Android Auto"; setOnClickListener { openSettings() } },1,LinearLayout.LayoutParams(dp(BUTTON_HEIGHT),dp(BUTTON_HEIGHT)))
+        val startRow=pair("Ligar Android Auto","Parar tudo",{ start(false) },{ AutoBridgeService.command(this,AutoBridgeService.STOP) },1.65f)
+        startRow.tag="connection-row"
+        startRow.addView(connectionIcon("gear","Configurações do Android Auto") { openSettings() },1,LinearLayout.LayoutParams(dp(BUTTON_HEIGHT),dp(BUTTON_HEIGHT)))
         serverSettings=Button(this).apply {
             text="Abrir configuração do servidor"; isAllCaps=false; visibility=View.GONE
             layoutParams=LinearLayout.LayoutParams(-1,dp(52))
             setOnClickListener { openSettings() }
         }
         root.addView(serverSettings)
-        pair("Reconectar Moto","Iniciar nova conexão",{ start(true) },{ start(true,newBike=true) })
+        val bikeRow=pair("Conectar a moto","Desconectar",{ start(true) },{ AutoBridgeService.disconnectBike() },1.65f)
+        bikeRow.tag="connection-row"
+        bikeButton=bikeRow.getChildAt(0) as Button
+        bikeButton.tag="bike-connect"
+        bikeRow.getChildAt(1).tag="bike-disconnect"
+        bikeRow.addView(connectionIcon("wifi","Iniciar nova conexão") { start(true,newBike=true) },1,LinearLayout.LayoutParams(dp(BUTTON_HEIGHT),dp(BUTTON_HEIGHT)))
         val home=root
         root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         destination=EditText(this).apply {
@@ -544,6 +553,8 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         surface?.let { AutoBridgeService.preview(it,preview.width,preview.height) }
         observer=scope.launch { AutoBridgeService.state.collect { s ->
         updateExampleVisibility(s)
+        val bikeLabel=L(if(DashConfig.get(this@AutoActivity).needsDiscovery) "Conectar a moto" else "Reconectar Moto")
+        if(bikeButton.text!=bikeLabel) bikeButton.text=bikeLabel
         status.text=s.aa+"\n"+s.bike+if(s.problems.isNotBlank()) "\n"+s.problems else ""
         detail.text="AA: ${s.received} imagens · saída: ${s.sent} · painel: ${s.ack} respostas\n${s.codec}\n${s.screen}\n${s.problems}"
         controlsStatus.text=s.controls
@@ -583,11 +594,14 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         pendingBike=bike
         pendingNewBike=newBike
         val needed=mutableListOf<String>()
-        if(bike) {
-            if(!getSystemService(android.location.LocationManager::class.java).isLocationEnabled) { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); return }
+        val autoStop=getSharedPreferences("auto-controls-options",MODE_PRIVATE).getBoolean(BikeConnectionOptions.AUTO_STOP,false)
+        if(bike || autoStop) {
+            if(bike && !getSystemService(android.location.LocationManager::class.java).isLocationEnabled) { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); return }
             needed+=Manifest.permission.ACCESS_FINE_LOCATION; needed+=Manifest.permission.ACCESS_COARSE_LOCATION
-            if(Build.VERSION.SDK_INT>=33) needed+=Manifest.permission.NEARBY_WIFI_DEVICES
+            if(bike && Build.VERSION.SDK_INT>=33) needed+=Manifest.permission.NEARBY_WIFI_DEVICES
         }
+        if(autoStop && !getSystemService(android.location.LocationManager::class.java).isLocationEnabled)
+            showFeedback(L("Ative a localização precisa para detectar o Wi-Fi da moto."))
         if(Build.VERSION.SDK_INT>=33) needed+=Manifest.permission.POST_NOTIFICATIONS
         if(!PhoneAudio.input(this)) needed+=Manifest.permission.RECORD_AUDIO
         if(Build.VERSION.SDK_INT>=31 && (!PhoneAudio.input(this) || !PhoneAudio.output(this))) needed+=Manifest.permission.BLUETOOTH_CONNECT
@@ -597,6 +611,11 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
     private fun pendingCommand()=if(pendingNewBike) AutoBridgeService.NEW_BIKE else if(pendingBike) AutoBridgeService.BIKE else AutoBridgeService.START
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray) {
         super.onRequestPermissionsResult(code,permissions,results)
+        if(code==52) {
+            if(canScanForBike()) AutoBridgeService.refreshScanAccess()
+            else showFeedback(L("Ative a localização precisa para detectar o Wi-Fi da moto."))
+            return
+        }
         if(code==51) {
             if(pendingBike && (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED ||
                 (Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES)!=PackageManager.PERMISSION_GRANTED))) { showFeedback("Para escolher a moto, permita localização precisa e dispositivos próximos."); return }
@@ -950,9 +969,8 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         val advanced=body("Avançado","Detalhes técnicos e ajustes do Android.",listOf(detailsButton,detail,battery))
         advanced.addView(Button(this).apply { text="Desenvolvedor"; visibility=View.GONE; setOnClickListener { inputCaptureDialog() } })
         val connection=column().apply {
-            addView(heading("Conexão com a moto","A reconexão continua enquanto o Android Auto estiver ativo."))
-            addView(Button(this@AutoActivity).apply { text="Reconectar Moto"; setOnClickListener { start(true) } })
-            addView(Button(this@AutoActivity).apply { text="Iniciar nova conexão"; setOnClickListener { start(true,newBike=true) } })
+            addView(heading("Conexão com a moto","O ícone de Wi-Fi permite escolher outra moto."))
+            addView(connectionOptions())
             addView(link("Opções avançadas","Detalhes da conexão e ajustes de bateria") { selectPage(24) })
         }
         val about=column().apply {
@@ -1228,6 +1246,99 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         dialog.setOnDismissListener { job.cancel(); connectionJob.cancel() }; dialog.show()
     }
     private fun L(value:String)=UiLanguage.text(this,value)
+    private fun connectionOptions():View {
+        val prefs=getSharedPreferences("auto-controls-options",MODE_PRIVATE)
+        fun column()=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+        fun caption(label:String)=TextView(this).apply {
+            text=label; textSize=13f; setTextColor(Color.parseColor("#A3B7A9"))
+            setPadding(0,dp(4),0,dp(8))
+        }
+        fun slider(label:String,key:String,range:IntRange,initial:Int,unit:String):View {
+            val value=caption("").apply { setTextColor(Color.WHITE); textSize=15f }
+            fun show(n:Int) { value.text=L(label)+" · "+n+" "+L(unit) }
+            show(initial)
+            val bar=SeekBar(this).apply {
+                contentDescription=label
+                min=range.first; max=range.last; progress=initial
+                setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar:SeekBar,n:Int,fromUser:Boolean) {
+                        show(n)
+                        if(fromUser) prefs.edit().putInt(key,n).apply()
+                    }
+                    override fun onStartTrackingTouch(bar:SeekBar) {}
+                    override fun onStopTrackingTouch(bar:SeekBar) {}
+                })
+            }
+            return column().apply { addView(value); addView(bar,LinearLayout.LayoutParams(-1,dp(48))) }
+        }
+        val interval=slider("Intervalo",BikeConnectionOptions.SECONDS,BikeConnectionOptions.secondsRange,BikeConnectionOptions.seconds(prefs),"s")
+        val timeout=slider("Parar tudo após",BikeConnectionOptions.MINUTES,BikeConnectionOptions.minutesRange,BikeConnectionOptions.minutes(prefs),"min")
+        val help=caption("")
+        fun showMode(mode:ReconnectMode) {
+            interval.visibility=if(mode==ReconnectMode.CUSTOM) View.VISIBLE else View.GONE
+            help.text=when(mode) {
+                ReconnectMode.AUTOMATIC -> "A espera varia conforme a falha."
+                ReconnectMode.GRADUAL -> "10 tentativas a cada 2 s, 4 a cada 8 s, 1 após 16 s e as demais a cada 32 s."
+                ReconnectMode.CUSTOM -> "Escolha a espera entre tentativas."
+            }
+        }
+        val current=BikeConnectionOptions.mode(prefs)
+        val modes=RadioGroup(this).apply {
+            orientation=RadioGroup.VERTICAL
+            for(mode in ReconnectMode.entries) {
+                val option=RadioButton(this@AutoActivity).apply {
+                    id=View.generateViewId()
+                    text=mode.label; setTextColor(Color.WHITE); textSize=15f
+                    minHeight=dp(48); tag=mode
+                }
+                addView(option)
+                if(mode==current) check(option.id)
+            }
+            setOnCheckedChangeListener { group,id ->
+                val mode=group.findViewById<RadioButton>(id)?.tag as? ReconnectMode ?: return@setOnCheckedChangeListener
+                showMode(mode)
+                prefs.edit().putString(BikeConnectionOptions.MODE,mode.name).apply()
+            }
+        }
+        showMode(current)
+        val autoStop=Switch(this).apply {
+            text="Esqueci ligado"; textSize=16f; setTextColor(Color.WHITE)
+            isChecked=prefs.getBoolean(BikeConnectionOptions.AUTO_STOP,false)
+            timeout.visibility=if(isChecked) View.VISIBLE else View.GONE
+            setOnCheckedChangeListener { _,enabled ->
+                timeout.visibility=if(enabled) View.VISIBLE else View.GONE
+                prefs.edit().putBoolean(BikeConnectionOptions.AUTO_STOP,enabled).apply()
+                if(enabled && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION),52)
+                else if(enabled && !canScanForBike()) showFeedback(L("Ative a localização precisa para detectar o Wi-Fi da moto."))
+            }
+        }
+        return column().apply {
+            addView(caption("Reconexão").apply { textSize=16f; setTextColor(Color.WHITE) })
+            addView(modes)
+            addView(help)
+            addView(interval)
+            addView(autoStop,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
+            addView(caption("Para tudo quando o Wi-Fi da moto some. Se a rede reaparecer, a contagem zera mesmo sem conexão."))
+            addView(timeout)
+            setPadding(0,0,0,dp(16))
+        }
+    }
+    private fun connectionIcon(kind:String,label:String,action:()->Unit)=object:Button(this@AutoActivity) {
+        private val icon=NavigationIcon(kind,Color.WHITE)
+        init {
+            tag="connection-icon"
+            contentDescription=label
+            tooltipText=L(label)
+            setOnClickListener { action() }
+        }
+        override fun onDraw(canvas:Canvas) {
+            super.onDraw(canvas)
+            val radius=dp(15)
+            icon.setBounds(width/2-radius,height/2-radius,width/2+radius,height/2+radius)
+            icon.draw(canvas)
+        }
+    }
     private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
     private fun spaceControls(view:View) {
         if(view is LinearLayout) {
@@ -1258,20 +1369,44 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
     private fun styleButtons(view:View) {
         if(view is Button && view !is CompoundButton) {
             val primary=view.text in listOf("Ligar Android Auto","Traçar rota")
-            val stop=view.text=="Parar"
-            val fill=Color.parseColor(if(primary) "#B9F665" else if(stop) "#332326" else if(view.isSelected) "#293C24" else "#1B2A22")
+            val stop=view.text=="Parar tudo"
+            val disconnect=view.tag=="bike-disconnect"
+            val fill=Color.parseColor(when {
+                primary -> "#B9F665"
+                stop -> "#493334"
+                disconnect -> "#493719"
+                view.tag=="bike-connect" || view.tag=="connection-icon" -> "#285F3C"
+                view.isSelected -> "#293C24"
+                else -> "#1B2A22"
+            })
             val shape=android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius=dp(14).toFloat(); setColor(fill)
-                if(!primary) setStroke(dp(1),Color.parseColor(if(stop) "#684247" else if(view.isSelected) "#B9F665" else "#344A3C"))
+                if(!primary) setStroke(dp(1),Color.parseColor(when {
+                    stop -> "#684247"
+                    disconnect -> "#795822"
+                    view.isSelected -> "#B9F665"
+                    else -> "#344A3C"
+                }))
             }
             view.backgroundTintList=null
             view.background=android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x24FFFFFF),shape,null)
-            view.setTextColor(Color.parseColor(if(primary) "#16220D" else if(stop) "#F2B5BA" else if(view.isSelected) "#CBF594" else "#E5F0E9"))
+            view.setTextColor(Color.parseColor(when {
+                primary -> "#16220D"
+                stop -> "#F2B5BA"
+                disconnect -> "#FFD27A"
+                view.isSelected -> "#CBF594"
+                else -> "#E5F0E9"
+            }))
             val tile=view.tag=="control-tile"
-            view.isAllCaps=false; view.textSize=if(view.tag=="server-gear") 22f else if(tile || view.tag=="menu-profile") 12f else 14f; view.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+            view.isAllCaps=false; view.textSize=if(tile || view.tag=="menu-profile") 12f else 14f; view.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
             view.includeFontPadding=false; view.gravity=Gravity.CENTER
             view.setPadding(dp(16),dp(CONTROL_GAP),dp(16),dp(CONTROL_GAP)); view.minHeight=dp(BUTTON_HEIGHT)
             if(view.tag=="menu-profile") view.setPadding(dp(4),dp(CONTROL_GAP),dp(4),dp(CONTROL_GAP))
+            if((view.parent as? View)?.tag=="connection-row") {
+                view.setPadding(dp(4),dp(4),dp(4),dp(4))
+                view.maxLines=2
+                view.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            }
             view.stateListAnimator=null
         }
         if(view is CompoundButton) {

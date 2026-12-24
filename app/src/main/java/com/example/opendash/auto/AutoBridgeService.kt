@@ -51,6 +51,8 @@ class AutoBridgeService:Service() {
             val intent=Intent(context,AutoBridgeService::class.java).setAction(action)
             if(action==STOP) context.stopService(intent) else context.startForegroundService(intent)
         }
+        fun disconnectBike() { instance?.stopBike() }
+        fun refreshScanAccess() { instance?.updateAutoStop() }
     }
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var aa:AaSession?=null
@@ -71,7 +73,15 @@ class AutoBridgeService:Service() {
     @Volatile private var videoReady=false
     private var panelStop:Job?=null
     private var panelRecoveryJob:Job?=null
-    private var panelRecoveryAttempts=0
+    private val panelRecovery=ConnectionRecovery()
+    private val bikePresence by lazy {
+        BikePresence(this,scope,{ wifi.network!=null },{ BikeConnectionOptions.minutes(controlPreferences) }) {
+            if(!ending && wifi.network==null) {
+                ConnectionDiagnostics.event("Esqueci ligado · tempo sem a rede da moto esgotado")
+                stopSelf()
+            }
+        }
+    }
     private val widgetStatus by lazy { PhoneWidgetStatus(this) }
     @Volatile private var ending=false
     private val controls=TripperControls(mediaMode=true)
@@ -90,6 +100,8 @@ class AutoBridgeService:Service() {
     private val profileIdle=ProfileIdleReturn()
     private var profileIdleJob:Job?=null
     private val controlPreferenceListener=SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
+        if(key==BikeConnectionOptions.MODE || key==BikeConnectionOptions.SECONDS) configureReconnect()
+        if(key==BikeConnectionOptions.AUTO_STOP) updateAutoStop()
         if(key in listOf(ProfileIdleReturn.KEY,BikeControlLayout.PROFILE,MenuControls.ENABLED,"enabled")) scheduleProfileReturn()
         if(key=="video-fps" || key==VideoProfile.BITRATE || key==VideoProfile.MANUAL) bridge?.setProfile(VideoProfile.fromPreferences(controlPreferences))
         if(key==TemporaryBar.SECONDS || key==TemporaryBar.TOGGLE) bridge?.setBarOptions(controlPreferences.getInt(TemporaryBar.SECONDS,5),controlPreferences.getBoolean(TemporaryBar.TOGGLE,false))
@@ -138,13 +150,31 @@ class AutoBridgeService:Service() {
         if(!style.enabled) widgetStatus.close()
         bridge?.setWidget(if(style.enabled) runCatching { widgetStatus.read() }.getOrNull() else null,style)
     }
+    private fun configureReconnect() {
+        val mode=BikeConnectionOptions.mode(controlPreferences)
+        val seconds=BikeConnectionOptions.seconds(controlPreferences)
+        dash.retryPolicy=RetryPolicy(mode,seconds)
+        wifi.configureRecovery(mode,seconds)
+        panelRecovery.configure(mode,seconds)
+        if(panelRecoveryJob?.isActive==true && dash.state.value==DashState.ERROR) {
+            panelRecoveryJob?.cancel()
+            schedulePanelRecovery()
+        }
+    }
+    private fun updateAutoStop() {
+        if(ending || !mutable.value.active) return
+        foreground()
+        bikePresence.enable(controlPreferences.getBoolean(BikeConnectionOptions.AUTO_STOP,false))
+    }
     private fun schedulePanelRecovery() {
         if(ending || !wantBike || panelRecoveryJob?.isActive==true) return
         panelRecoveryJob=scope.launch {
-            val wait=listOf(1500L,3000L,6000L,12000L,20000L)[(panelRecoveryAttempts++).coerceAtMost(4)]
+            val wait=panelRecovery.lostDelay()
             delay(wait)
             if(ending || !wantBike || wifi.state.value.status!=WifiConnStatus.CONNECTED) return@launch
-            disconnectPanel(); panelStop?.join(); connectPanelIfReady()
+            disconnectPanel(); panelStop?.join()
+            panelRecoveryJob=null
+            connectPanelIfReady()
         }
     }
     private val mediaControls by lazy { BikeMediaControls(this, projectedPlayPause={ aa?.playPause()==true }) {
@@ -169,6 +199,7 @@ class AutoBridgeService:Service() {
     override fun onCreate() {
         super.onCreate(); BikeInputCapture.initialize(this); instance=this; ConnectionDiagnostics.reset(); mutable.value=AutoState()
         wifi=DashWifiManager(this,scope); dash=DashSession(scope)
+        configureReconnect()
         BikeControlLayout.migrateSplitInputs(controlPreferences)
         playbackMonitor.start()
         // Fixed protocol codes; only the actions in each profile are configurable.
@@ -187,6 +218,7 @@ class AutoBridgeService:Service() {
             if(!ending && wantBike) wifi.recoverNetwork(failedNetwork)
         } }
         dash.onError={ scope.launch {
+            if(ending || !wantBike || wifi.state.value.status!=WifiConnStatus.CONNECTED) return@launch
             mutable.update { it.copy(bike="Recuperando comunicação com o painel",bikeError="") }
             schedulePanelRecovery()
         } }
@@ -232,12 +264,14 @@ class AutoBridgeService:Service() {
                     mutable.update { it.copy(bike=s.error ?: if(s.ssid=="RE_") "Escolha sua rede RE_ na lista do Android" else "Reconectando a moto salva…",bikeError="") }
                 }
                 WifiConnStatus.CONNECTED -> {
+                    bikePresence.reset()
                     mutable.update { it.copy(bike="Wi-Fi conectado · aguardando imagem do Android Auto",bikeError="") }
                     connectPanelIfReady()
                 }
                 WifiConnStatus.ERROR -> {
                     wantBike=false
                     panelRecoveryJob?.cancel()
+                    wifi.disconnect()
                     val message=s.error ?: "Tente novamente com o Wi-Fi do painel ligado"
                     ConnectionDiagnostics.event("Wi-Fi: $message")
                     mutable.update { it.copy(bike="Não foi possível conectar ao Wi-Fi da moto",bikeError=message) }
@@ -247,7 +281,8 @@ class AutoBridgeService:Service() {
         } }
         scope.launch { dash.state.collect { s ->
             BikeInputCapture.note("Sessão painel: $s")
-            if(s==DashState.READY && videoReady) { panelRecoveryAttempts=0; dash.startStreaming(); mutable.update { it.copy(bike="Enviando vídeo · confira a imagem no painel",bikeError="") } }
+            if(!wantBike || ending || wifi.state.value.status!=WifiConnStatus.CONNECTED) return@collect
+            if(s==DashState.READY && videoReady) { panelRecovery.reset(); dash.startStreaming(); mutable.update { it.copy(bike="Enviando vídeo · confira a imagem no painel",bikeError="") } }
             if(s==DashState.ERROR) mutable.update { it.copy(bike="Painel não confirmou a conexão") }
         } }
         scope.launch { while(isActive) {
@@ -272,12 +307,13 @@ class AutoBridgeService:Service() {
             mutable.update { it.copy(error="Não foi possível iniciar o serviço. Abra o aplicativo e tente novamente.") }; stopSelf(); return START_NOT_STICKY
         }
         mutable.update { it.copy(active=true) }
+        bikePresence.enable(controlPreferences.getBoolean(BikeConnectionOptions.AUTO_STOP,false))
         // Requesting the bike must not start AA or codecs: an AA failure used to cancel the Wi-Fi chooser.
         if(intent.action==START && aa==null && !starting) {
             wantProjection=true; recoveryJob?.cancel(); recovery.manualStart(); startAuto()
         }
         if(intent.action==BIKE || intent.action==NEW_BIKE) {
-            panelRecoveryJob?.cancel(); panelRecoveryAttempts=0
+            panelRecoveryJob?.cancel(); panelRecovery.reset()
             wantBike=true; val config=DashConfig.get(this)
             // A manual reconnect must also replace a stale CONNECTED session. Do not
             // discard the remembered bike or interrupt the independent AA transport.
@@ -657,6 +693,17 @@ class AutoBridgeService:Service() {
         GuidedDiagnostics.event("ENERGIA $event · $text")
         mutable.update { it.copy(screen=text) }; ConnectionDiagnostics.event("$event · $text")
     }
+    private fun stopBike() {
+        if(ending) return
+        wantBike=false
+        panelRecoveryJob?.cancel()
+        cancelButtonGesture()
+        closeMenu()
+        disconnectPanel()
+        wifi.disconnect()
+        mutable.update { it.copy(bike="Moto desconectada",bikeError="") }
+        if(!wantProjection && aa==null && !starting && !videoReady) stopSelf()
+    }
     private fun disconnectPanel() {
         val previous=panelStop
         panelStop=scope.launch(Dispatchers.IO) { previous?.join(); dash.disconnect() }
@@ -687,7 +734,7 @@ class AutoBridgeService:Service() {
         val stop=PendingIntent.getService(this,0,Intent(this,AutoBridgeService::class.java).setAction(STOP),PendingIntent.FLAG_IMMUTABLE)
         val notification=Notification.Builder(this,"auto").setSmallIcon(R.drawable.ic_route).setContentTitle("Rota Auto · ponte ativa")
             .setContentText("Conexão ativa · veja o estado no aplicativo").setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null,"Parar",stop).build()).build()
+            .addAction(Notification.Action.Builder(null,UiLanguage.text(this,"Parar tudo"),stop).build()).build()
         val plain=ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         if(!audioConfigured) {
             phoneMicrophone=PhoneAudio.input(this)
@@ -695,8 +742,10 @@ class AutoBridgeService:Service() {
             audioConfigured=true
         }
         val granted=!phoneMicrophone && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED
+        val scan=controlPreferences.getBoolean(BikeConnectionOptions.AUTO_STOP,false) && canScanForBike()
+        val types=plain or (if(granted) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
         try {
-            startForeground(202,notification,plain or if(granted) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+            startForeground(202,notification,types or if(scan) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
             microphoneForeground=granted
         } catch(_:SecurityException) {
             startForeground(202,notification,plain); microphoneForeground=false
@@ -713,6 +762,8 @@ class AutoBridgeService:Service() {
     }
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onDestroy() {
+        ending=true; wantBike=false
+        bikePresence.enable(false)
         GuidedDiagnostics.finish("STOP · serviço encerrado")
         BikeInputCapture.stop("STOP · serviço encerrado")
         widgetStatus.close(); panelRecoveryJob?.cancel()
@@ -721,7 +772,7 @@ class AutoBridgeService:Service() {
         cancelButtonGesture()
         calibrationJob?.cancel()
         controlPreferences.unregisterOnSharedPreferenceChangeListener(controlPreferenceListener)
-        ending=true; wantProjection=false; recoveryJob?.cancel(); instance=null
+        wantProjection=false; recoveryJob?.cancel(); instance=null
         runCatching { unregisterReceiver(powerReceiver) }
         contentResolver.unregisterContentObserver(debuggingObserver)
         aa?.close(); bridge?.close(); wifi.disconnect()
@@ -733,7 +784,7 @@ class AutoBridgeService:Service() {
             } finally { scope.cancel() }
         }
         if(wake?.isHeld==true) wake?.release(); if(wifiLock?.isHeld==true) wifiLock?.release()
-        mutable.update { it.copy(active=false,aa="Android Auto parado",bike="Moto desconectada") }
+        mutable.value=AutoState()
         super.onDestroy()
     }
 }

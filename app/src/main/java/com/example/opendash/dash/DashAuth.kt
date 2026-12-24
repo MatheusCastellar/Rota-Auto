@@ -14,7 +14,7 @@ sealed class AuthEvent {
     data class SendKey(val packet: ByteArray) : AuthEvent()
     /** Dash confirmed (07 01 01). */
     object Confirmed : AuthEvent()
-    /** Dash rejected (07 01 != 01) — resend authRequest if retries remain. */
+    /** Dash rejected (07 01 != 01) — re-arm the next authentication request. */
     object Rejected : AuthEvent()
     object None : AuthEvent()
 }

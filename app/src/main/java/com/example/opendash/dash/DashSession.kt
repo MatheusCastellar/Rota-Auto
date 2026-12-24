@@ -25,7 +25,6 @@ class DashSession internal constructor(private val scope: CoroutineScope,
     private val transportFactory:(android.net.Network?)->DashTransport = { DashSocket(it) }) {
     companion object {
         private const val TAG           = "DashSession"
-        private const val AUTH_TIMEOUT  = 15_000L
         private const val BURST_PAUSE   = 20L
         private const val PROJ_HB_MS     = 250L   // 4 Hz
         private const val ROUTE_CARD_MS  = 1_000L // 1 Hz keep-alive
@@ -41,7 +40,7 @@ class DashSession internal constructor(private val scope: CoroutineScope,
     var onTransportError:((android.net.Network?)->Unit)?=null
     private var auth: DashAuth? = null
     @Volatile private var authConfirmed = false
-    @Volatile private var authRetries = 0
+    @Volatile internal var retryPolicy = RetryPolicy()
 
     var onButton: ((Byte) -> Unit)? = null
     var onButtonPacket: ((ByteArray) -> Unit)? = null
@@ -263,7 +262,6 @@ class DashSession internal constructor(private val scope: CoroutineScope,
             ConnectionDiagnostics.authenticated=false
             ConnectionDiagnostics.lastDecoded=0
             authConfirmed = false
-            authRetries = 0
 
             // RX loop MUST be running before the burst (early pubkey + no ICMP).
             launchReceiveLoop(sock)
@@ -277,11 +275,10 @@ class DashSession internal constructor(private val scope: CoroutineScope,
                 delay(BURST_PAUSE)
             }
 
-            DebugLog.i(TAG) { "Waiting up to ${AUTH_TIMEOUT}ms for auth (07 01 01)…" }
             val sessionAuth = auth ?: return
             var silentRetries = 0
             val authenticated = awaitDashAuthentication(
-                timeoutMs = AUTH_TIMEOUT,
+                policy = { retryPolicy },
                 now = { android.os.SystemClock.elapsedRealtime() },
                 pause = { delay(it) },
                 current = { token == sessionGeneration && sock === socket },
@@ -294,11 +291,7 @@ class DashSession internal constructor(private val scope: CoroutineScope,
                     }
                 },
             )
-            if (token != sessionGeneration || sock !== socket) return
-            if (!authenticated) {
-                fail("Auth timed out — no 07 01 01 from dash. Check SSID matches '$ssid'.")
-                return
-            }
+            if (!authenticated || token != sessionGeneration || sock !== socket) return
             DebugLog.i(TAG) { "Authenticated ✓" }
 
             // Keep native navigation active for outside-map inputs. Hide only its glyph.
@@ -397,10 +390,9 @@ class DashSession internal constructor(private val scope: CoroutineScope,
                     AuthEvent.Confirmed -> { authConfirmed = true; ConnectionDiagnostics.authenticated=true; ConnectionDiagnostics.event("Autenticação confirmada pelo painel") }
                     AuthEvent.Rejected -> {
                         ConnectionDiagnostics.event("Painel recusou autenticação")
-                        authRetries++
-                        DebugLog.w(TAG) { "Auth rejected — retry #$authRetries" }
+                        // The pending retry loop will request a fresh handshake at the selected interval.
                         auth?.reset()
-                        if (authRetries <= 5) send(sock,DashCommands.authRequest())
+                        if(authConfirmed) fail("Painel solicitou nova autenticação",sock)
                     }
                     else -> {}
                 }

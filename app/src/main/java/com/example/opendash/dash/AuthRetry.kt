@@ -3,26 +3,32 @@ package com.example.opendash.dash
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Bounded retries on the existing transport, using a monotonic clock. */
+/** Keep listening on the same transport until confirmation, cancellation or replacement. */
 internal suspend fun awaitDashAuthentication(
-    timeoutMs: Long,
+    policy: () -> RetryPolicy,
     now: () -> Long,
     pause: suspend (Long) -> Unit,
     current: () -> Boolean,
     confirmed: () -> Boolean,
     retry: () -> Unit,
 ): Boolean {
-    val started = now()
-    var nextRetry = started + 2_000L
+    var lastRequest = now()
+    var attempt = 1
+    var currentPolicy = policy()
     while (true) {
         currentCoroutineContext().ensureActive()
         if (!current()) return false
         if (confirmed()) return true
         val time = now()
-        if (time - started >= timeoutMs) return false
-        if (time >= nextRetry) {
+        val selected = policy()
+        if (currentPolicy != selected) {
+            currentPolicy = selected
+            attempt = 1
+        }
+        if (time - lastRequest >= currentPolicy.delayMs(attempt)) {
             retry()
-            nextRetry = time + 2_000L
+            lastRequest = time
+            attempt = (attempt + 1).coerceAtMost(16)
         }
         pause(100L)
     }

@@ -9,6 +9,14 @@ internal class NavigationIcon(private val kind:String,color:Int):Drawable() {
     override fun draw(canvas:Canvas) {
         val save=canvas.save(); canvas.translate(bounds.left.toFloat(),bounds.top.toFloat()); canvas.scale(bounds.width()/24f,bounds.height()/24f)
         when(kind) {
+            "gear" -> {
+                canvas.drawCircle(12f,12f,7.2f,paint)
+                canvas.drawCircle(12f,12f,2.6f,paint)
+                repeat(8) {
+                    canvas.drawLine(12f,2f,12f,4.8f,paint)
+                    canvas.rotate(45f,12f,12f)
+                }
+            }
             "back" -> { canvas.drawLine(3f,12f,21f,12f,paint); canvas.drawPath(Path().apply { moveTo(10f,5f);lineTo(3f,12f);lineTo(10f,19f) },paint) }
             "navigate" -> { canvas.drawPath(Path().apply { moveTo(12f,2f);lineTo(21f,21f);lineTo(12f,17f);lineTo(3f,21f);close() },paint) }
             "wifi" -> { canvas.drawArc(2f,5f,22f,24f,220f,100f,false,paint); canvas.drawArc(6f,10f,18f,22f,220f,100f,false,paint); canvas.drawCircle(12f,19f,.8f,paint) }

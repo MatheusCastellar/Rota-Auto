@@ -8,14 +8,19 @@ Português (Brasil) · [English](README.md)
 
 ## Prévia funcionando e simulador do painel
 
-Capturas reais do aplicativo com o Android Auto funcionando. Toque para ampliar.
+Capturas feitas no celular com o **Rota Auto 0.1.54** em inglês. Toque nas imagens para ampliar.
 
-<a href="docs/images/app-connect-live.png"><img src="docs/images/app-connect-live.png" width="300" alt="Android Auto live phone preview"></a>
-<a href="docs/images/app-widget-live.png"><img src="docs/images/app-widget-live.png" width="300" alt="Live display simulator with Spotify, logo and widget"></a>
+<table>
+  <tr><th>Prévia no celular</th><th>Simulador do painel</th></tr>
+  <tr>
+    <td><a href="docs/images/app-connect-live.png"><img src="docs/images/app-connect-live.png" width="290" alt="Prévia no celular"></a></td>
+    <td><a href="docs/images/app-customization-live.png"><img src="docs/images/app-customization-live.png" width="290" alt="Simulador do painel"></a></td>
+  </tr>
+</table>
 
-Feito por **Matheus Castellar**. Projeto gratuito, da comunidade e sem fins lucrativos, desenvolvido para motociclistas, sem exigir conta no Rota Auto. Versão atual do código: **0.1.53**.
+Feito por **Matheus Castellar**. Projeto gratuito, da comunidade e sem fins lucrativos, desenvolvido para motociclistas, sem exigir conta no Rota Auto. Versão atual do código: **0.1.54**.
 
-O Rota Auto recebe o vídeo do Android Auto no celular e o transmite pela rede Wi-Fi da moto para o Tripper Dash. Mapas e aplicativos de mídia compatíveis funcionam pelo Android Auto; o Rota Auto cuida da conexão, da adaptação da imagem e dos comandos da moto. Este é o projeto principal com Android Auto, não um aplicativo independente do SDK do Google Maps.
+O Rota Auto recebe o vídeo do Android Auto no celular e o transmite pela rede Wi-Fi da moto para o Tripper Dash. Mapas e aplicativos de mídia compatíveis funcionam pelo Android Auto. O Rota Auto cuida da conexão, da adaptação da imagem e dos comandos da moto. Este é o projeto principal com Android Auto, não um aplicativo independente do SDK do Google Maps.
 
 ## Disponível em quatro idiomas
 
@@ -37,53 +42,26 @@ Fotos reais do Rota Auto funcionando em uma Guerrilla 450. A **logo Guerrilla, o
   </tr>
 </table>
 
-## No aplicativo
+## Conexão com a moto
 
-Capturas novas, feitas diretamente no celular em **17/11/2026**, com a versão **0.1.47** e a **interface em inglês**, nas duas versões deste README. Toque nas imagens para ampliar. As ações e os valores exibidos são exemplos personalizáveis, não os padrões de fábrica.
+Use **Desconectar** para manter o Android Auto funcionando no celular ou **Parar tudo** para encerrar as duas conexões. O ícone de Wi-Fi permite escolher outra moto.
 
-<table>
-  <tr><th>Conectar</th><th>Perfis e modos de controle</th><th>Comandos personalizados</th></tr>
-  <tr>
-    <td><a href="docs/images/app-connect-live.png"><img src="docs/images/app-connect-live.png" width="240" alt="Tela atual de conexão do Rota Auto"></a></td>
-    <td><a href="docs/images/app-menu-settings.png"><img src="docs/images/app-menu-settings.png" width="240" alt="Modo tradicional, modo menu e perfis renomeáveis"></a></td>
-    <td><a href="docs/images/app-controls.png"><img src="docs/images/app-controls.png" width="240" alt="Ações atuais dos botões e opções da prévia dos comandos"></a></td>
-  </tr>
-</table>
-
-<details>
-<summary>Ver a prévia circular dos comandos</summary>
-
-<a href="docs/images/app-command-preview.png"><img src="docs/images/app-command-preview.png" width="280" alt="Prévia circular dos comandos do perfil selecionado"></a>
-
-</details>
+Em **Ajustes → Conexão com a moto**, escolha **Automático** (padrão), **Gradual** ou **Personalizável** (2 a 32 segundos). O app continua tentando reconectar à moto salva e autenticar o painel até conseguir ou ser interrompido. A opção **Esqueci ligado** encerra os dois serviços após 2 a 30 minutos sem detectar a rede da moto. A contagem zera se a rede reaparecer, mesmo sem conexão. Os limites de busca do Android podem atrasar a detecção.
 
 ## Personalização do painel
 
-Ajuste enquadramento, distorção, tamanho e posição da imagem, logo da moto e widget de informações. Logo e widget são opcionais. As capturas mostram a prévia funcionando e o simulador do painel com o Spotify, sem divulgar localização. A logo Guerrilla e o widget exibidos são personalizações opcionais.
+O simulador mostra as mudanças enquanto você ajusta a imagem. A logo e o widget de informações do celular são opcionais.
 
 <table>
-  <tr><th>Enquadramento e distorção</th><th>Logo da moto</th><th>Widget de informações</th></tr>
+  <tr><th>Imagem e enquadramento</th></tr>
   <tr>
-    <td><a href="docs/images/app-geometry-live.png"><img src="docs/images/app-geometry-live.png" width="240" alt="Ajustes de distorção, largura, altura e posição da imagem"></a></td>
-    <td><a href="docs/images/app-logo-live.png"><img src="docs/images/app-logo-live.png" width="240" alt="Seleção de logo Himalayan, Guerrilla, Bear ou nenhuma; tamanho e posição"></a></td>
-    <td><a href="docs/images/app-widget-live.png"><img src="docs/images/app-widget-live.png" width="240" alt="Widget opcional com formato linear ou quadrado e ajustes de tamanho e altura"></a></td>
+    <td><a href="docs/images/app-geometry-live.png"><img src="docs/images/app-geometry-live.png" width="240" alt="Imagem e enquadramento"></a></td>
   </tr>
 </table>
 
-<details>
-<summary>Ver opções da barra e modos de imagem</summary>
-
-<a href="docs/images/app-customization-live.png"><img src="docs/images/app-customization-live.png" width="280" alt="Visibilidade da barra, tempo de exibição e modos de imagem"></a>
-
-</details>
-
 ## Atualizações
 
-A versão **0.1.50** organiza a interface em **Conectar, Navegar, Painel, Comandos e Ajustes**, com o seletor de idioma ao lado. É possível personalizar o painel sem iniciar o Android Auto, usando uma prévia offline branca com logo cinza. Atualizações segue o mesmo layout das opções. Os dois círculos de comandos usam ícones das ações, botões ocre, bordas brancas e separações estreitas translúcidas. Seus perfis e configurações são preservados. Os prints abaixo documentam versões anteriores.
-
-Abra **Ajustes → Atualizações** para verificar, baixar e instalar releases deste repositório. A busca automática vem ligada e acontece ao abrir o aplicativo, no máximo uma vez a cada seis horas; pode ser desativada. O download começa quando você solicita. O Android pede permissão para instalar pelo Rota Auto e confirmação da instalação. O atualizador verifica a integridade do APK, o pacote, a versão mais nova e a mesma assinatura antes de instalar. Suas configurações são mantidas.
-
-A versão **0.1.48** acrescenta fundo preto da barra até as bordas, retorno opcional ao Perfil 1 tradicional após 15 segundos sem comandos e a rua atual no título nativo durante a navegação, quando informada pelo Android Auto. Sem esse dado, volta a “Android Auto”; a rua da próxima conversão não é usada como rua atual. **Fluidez + desempenho** é o padrão de fábrica recomendado de 12 fps / 200 kb/s.
+Abra **Ajustes → Atualizações** para verificar, baixar e instalar releases deste repositório. A busca automática vem ligada e acontece ao abrir o aplicativo, no máximo uma vez a cada seis horas. Pode ser desativada. O download começa quando você solicita. O Android pede permissão para instalar pelo Rota Auto e confirmação da instalação. O atualizador verifica a integridade do APK, o pacote, a versão mais nova e a mesma assinatura antes de instalar. Suas configurações são mantidas.
 
 ## Recursos
 

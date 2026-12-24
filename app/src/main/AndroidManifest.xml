@@ -58,6 +58,6 @@
                 <data android:pathPrefix="/maps"/>
             </intent-filter>
         </activity>
-        <service android:name=".auto.AutoBridgeService" android:exported="false" android:foregroundServiceType="connectedDevice|mediaPlayback|microphone" />
+        <service android:name=".auto.AutoBridgeService" android:exported="false" android:foregroundServiceType="connectedDevice|mediaPlayback|microphone|location" />
     </application>
 </manifest>

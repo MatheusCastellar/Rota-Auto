@@ -15,6 +15,30 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[29,35])
 class ScreenOrganizationTest {
+    @Test fun connectionControlsAreOptionalAndRememberBothSliders() {
+        val app=RuntimeEnvironment.getApplication()
+        val prefs=app.getSharedPreferences("auto-controls-options",Context.MODE_PRIVATE)
+        prefs.edit().putInt("bike-auto-stop-minutes",19).putInt("bike-reconnect-seconds",12).commit()
+        val c=Robolectric.buildActivity(AutoActivity::class.java).setup()
+        try {
+            val tree=views(c.get().window.decorView)
+            val timer=tree.filterIsInstance<Switch>().single { it.text=="Esqueci ligado" }
+            val minutes=tree.filterIsInstance<SeekBar>().single { it.contentDescription=="Parar tudo após" }
+            val interval=tree.filterIsInstance<SeekBar>().single { it.contentDescription=="Intervalo" }
+            assertFalse(timer.isChecked)
+            assertEquals(View.GONE,(minutes.parent as View).visibility)
+            timer.performClick()
+            assertEquals(View.VISIBLE,(minutes.parent as View).visibility)
+            assertEquals(listOf(2,19,30),listOf(minutes.min,minutes.progress,minutes.max))
+            timer.performClick()
+            assertEquals(19,prefs.getInt("bike-auto-stop-minutes",0))
+            assertEquals(View.GONE,(interval.parent as View).visibility)
+            tree.filterIsInstance<RadioButton>().single { it.text=="Personalizável" }.performClick()
+            assertEquals(View.VISIBLE,(interval.parent as View).visibility)
+            assertEquals(listOf(2,12,32),listOf(interval.min,interval.progress,interval.max))
+            assertEquals("CUSTOM",prefs.getString("bike-reconnect-mode",null))
+        } finally { c.pause().stop().destroy() }
+    }
     private fun views(v:View):List<View> = listOf(v)+if(v is ViewGroup) (0 until v.childCount).flatMap { views(v.getChildAt(it)) } else emptyList()
     @Test fun categorizedPagesKeepSettingsAndMoveOnlyThePreview() {
         val prefs=RuntimeEnvironment.getApplication().getSharedPreferences("auto-controls-options",Context.MODE_PRIVATE)

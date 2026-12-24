@@ -87,6 +87,11 @@ class DashWifiManager(
      */
     var onSsidResolved: ((String) -> Unit)? = null
 
+    internal fun configureRecovery(mode:ReconnectMode,seconds:Int) {
+        recovery.configure(mode,seconds)
+        if(wantConnected && reconnectJob?.isActive==true && networkCallback==null) scheduleReconnect()
+    }
+
     // ── Public API ────────────────────────────────────────────────────────
 
     /**
@@ -127,7 +132,7 @@ class DashWifiManager(
     fun disconnect() {
         DebugLog.i(TAG) { "Disconnect requested" }
         wantConnected = false
-        reconnectJob?.cancel()
+        reconnectJob?.cancel(); reconnectJob=null
         release()
         _state.value = WifiState()
     }
@@ -199,12 +204,7 @@ class DashWifiManager(
                             "— waiting for onCapabilitiesChanged or poll fallback"
                         }
                         _state.value = WifiState(status = WifiConnStatus.REQUESTING, ssid = pendingSsid)
-                        scope.launch {
-                            delay(12_000)
-                            if(token==generation && wantConnected && _state.value.status==WifiConnStatus.REQUESTING) {
-                                _state.value=WifiState(status=WifiConnStatus.ERROR,error="O Android não informou o nome da rede escolhida. Confira a permissão de localização precisa.")
-                            }
-                        }
+                        waitForSsid(network,token)
                     }
                 }
             }
@@ -256,7 +256,7 @@ class DashWifiManager(
                     ssid   = pendingSsid,
                     error  = "Não foi possível conectar. Ative o Wi-Fi da moto e escolha sua rede RE_.",
                 )
-                // Don't auto-retry onUnavailable; user must try again
+                // Respect dismissal of the first-time network picker.
                 wantConnected = false
             }
 
@@ -286,39 +286,18 @@ class DashWifiManager(
             // main looper. Without this, ColorOS 11 / some API 30 OEM builds silently drop
             // onCapabilitiesChanged after the Settings UI closes (the binder gets GC'd).
             val handler = android.os.Handler(android.os.Looper.getMainLooper())
-            cm.requestNetwork(request, cb, handler, CONNECT_TIMEOUT)
+            // The picker belongs to the rider. A saved network can renew its request on timeout.
+            if(pendingPrefix) cm.requestNetwork(request,cb,handler)
+            else cm.requestNetwork(request, cb, handler, CONNECT_TIMEOUT)
 
-            // FIX: Android 11 polling fallback.
-            // WifiNetworkSpecifier opens Wi-Fi Settings on API 30 (not an in-app popup).
-            // After the user manually connects, ColorOS may not fire onCapabilitiesChanged
-            // with a valid SSID. We poll WifiManager.connectionInfo (deprecated but the only
-            // reliable path on API 30 with location permission) until we get the real SSID.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                scope.launch {
-                    // Give the user time to see the Settings screen and tap the network.
-                    delay(5_000)
-                    repeat(5) { attempt ->
-                        if(token != generation || !wantConnected || network == null) return@launch
-                        // Stop polling if the callback path already resolved it.
-                        if (_state.value.status == WifiConnStatus.CONNECTED
-                            && resolvedSsid != null) return@repeat
-                        val fallbackSsid = tryReadSsidFromActiveWifi()
-                        DebugLog.i(TAG) { "Android 11 SSID poll #${attempt + 1}: '$fallbackSsid'" }
-                        if (!fallbackSsid.isNullOrBlank()) {
-                            resolvedSsid = fallbackSsid
-                            onSsidResolved?.invoke(fallbackSsid)
-                            _state.value = WifiState(
-                                status = WifiConnStatus.CONNECTED,
-                                ssid   = fallbackSsid,
-                            )
-                            return@launch
-                        }
-                        delay(2_000)
-                    }
-                }
-            }
         } catch (e: Exception) {
             DebugLog.e(TAG, { "requestNetwork threw: ${e.message}" }, e)
+            if(wantConnected && !pendingPrefix && e !is SecurityException && e !is IllegalArgumentException) {
+                release()
+                _state.value=WifiState(WifiConnStatus.REQUESTING,pendingSsid,"Procurando novamente a moto salva…")
+                scheduleReconnect(recovery.unavailableRetry(false)!!)
+                return
+            }
             _state.value = WifiState(
                 status = WifiConnStatus.ERROR,
                 ssid   = pendingSsid,
@@ -327,10 +306,34 @@ class DashWifiManager(
         }
     }
 
+    private fun waitForSsid(selected:Network,token:Int) {
+        scope.launch {
+            var polls=0
+            while(true) {
+                delay(2_000)
+                if(token!=generation || !wantConnected || network!=selected || !pendingPrefix) return@launch
+                val ssid=resolveSsid(selected).takeIf(::matches) ?: tryReadSsidFromActiveWifi()
+                if(ssid!=null) {
+                    resolvedSsid=ssid
+                    pendingSsid=ssid
+                    pendingPrefix=false
+                    onSsidResolved?.invoke(ssid)
+                    _state.value=WifiState(WifiConnStatus.CONNECTED,ssid)
+                    return@launch
+                }
+                if(++polls==6) {
+                    _state.value=WifiState(WifiConnStatus.REQUESTING,pendingSsid,
+                        "Aguardando o nome da rede. Confira a localização precisa.")
+                }
+            }
+        }
+    }
+
     private fun scheduleReconnect(waitMs:Long=recovery.lostDelay()) {
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
             delay(waitMs)
+            reconnectJob=null
             if (wantConnected) requestNetwork()
         }
     }

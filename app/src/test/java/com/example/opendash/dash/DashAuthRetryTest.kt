@@ -16,6 +16,16 @@ import org.robolectric.annotation.ConscryptMode
 @Config(sdk = [35])
 @ConscryptMode(ConscryptMode.Mode.OFF) // Host JCE avoids Windows signed-provider verification failure.
 class DashAuthRetryTest {
+    @Test fun customIntervalCanExceedTheOldDeadlineAndChangeWhileWaiting() = runBlocking {
+        var time=0L
+        var policy=RetryPolicy(ReconnectMode.CUSTOM,32)
+        val retries=mutableListOf<Long>()
+        assertTrue(awaitDashAuthentication({policy},{time},{time+=it},{true},{retries.size==3}) {
+            retries+=time
+            if(retries.size==2) policy=RetryPolicy(ReconnectMode.CUSTOM,7)
+        })
+        assertEquals(listOf(32000L,64000L,71000L),retries)
+    }
     @Test fun retryKeepsPartialPublicKeyAndResendsTheSameEncryptedSessionKey() {
         val publicKey = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }
             .generateKeyPair().public as RSAPublicKey
@@ -42,26 +52,26 @@ class DashAuthRetryTest {
         var time = 0L
         var confirmed = false
         val retries = mutableListOf<Long>()
-        assertTrue(awaitDashAuthentication(15_000, { time }, { time += it }, { true }, { confirmed }) {
+        assertTrue(awaitDashAuthentication({ RetryPolicy() }, { time }, { time += it }, { true }, { confirmed }) {
             retries += time
             confirmed = true
         })
         assertEquals(listOf(2_000L), retries)
     }
 
-    @Test fun silentDashHasBoundedRetriesAndOriginalTimeout() = runBlocking {
+    @Test fun silentDashContinuesAtThirtyTwoSecondsUntilLateConfirmation() = runBlocking {
         var time = 0L
         val retries = mutableListOf<Long>()
-        assertFalse(awaitDashAuthentication(15_000, { time }, { time += it }, { true }, { false }) {
+        val policy=RetryPolicy(ReconnectMode.GRADUAL)
+        assertTrue(awaitDashAuthentication({ policy }, { time }, { time += it }, { true }, { retries.size==30 }) {
             retries += time
         })
-        assertEquals((1L..7L).map { it * 2_000L }, retries)
-        assertEquals(15_000L, time)
+        assertEquals(List(10){2000L}+List(4){8000L}+16000L+List(15){32000L},(listOf(0L)+retries).zipWithNext { a,b -> b-a })
     }
 
     @Test fun replacedTransportCannotRetryOrSucceedFromOldConfirmation() = runBlocking {
         var time = 0L
-        assertFalse(awaitDashAuthentication(15_000, { time }, { time += it }, { time < 1_000 }, { time >= 1_000 }) {
+        assertFalse(awaitDashAuthentication({ RetryPolicy() }, { time }, { time += it }, { time < 1_000 }, { time >= 1_000 }) {
             fail("Old transport retried")
         })
         assertEquals(1_000L, time)
@@ -71,7 +81,7 @@ class DashAuthRetryTest {
         var cancelled = false
         val task = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                awaitDashAuthentication(15_000, { 0L }, { delay(it) }, { true }, { false }) {
+                awaitDashAuthentication({ RetryPolicy() }, { 0L }, { delay(it) }, { true }, { false }) {
                     fail("Cancelled session retried")
                 }
                 fail("Cancellation treated as auth result")

@@ -8,20 +8,25 @@
 
 ## Live preview and display simulator
 
-Actual app screenshots with Android Auto running. Click to enlarge.
+Captured on a phone running **Rota Auto 0.1.54** in English. Select an image to enlarge it.
 
-<a href="docs/images/app-connect-live.png"><img src="docs/images/app-connect-live.png" width="300" alt="Android Auto live phone preview"></a>
-<a href="docs/images/app-widget-live.png"><img src="docs/images/app-widget-live.png" width="300" alt="Live display simulator with Spotify, logo and widget"></a>
+<table>
+  <tr><th>Phone preview</th><th>Dashboard simulator</th></tr>
+  <tr>
+    <td><a href="docs/images/app-connect-live.png"><img src="docs/images/app-connect-live.png" width="290" alt="Phone preview"></a></td>
+    <td><a href="docs/images/app-customization-live.png"><img src="docs/images/app-customization-live.png" width="290" alt="Dashboard simulator"></a></td>
+  </tr>
+</table>
 
-Created by **Matheus Castellar**. A free, community project developed for riders, with no Rota Auto account required. Current source version: **0.1.53**.
+Created by **Matheus Castellar**. A free, community project developed for riders, with no Rota Auto account required. Current source version: **0.1.54**.
 
-Rota Auto receives Android Auto video on the phone and streams it over the motorcycle's Wi-Fi connection to the Tripper Dash. Maps and compatible media apps run through Android Auto; Rota Auto handles the connection, display adaptation and motorcycle controls. This is the main Android Auto project, not a standalone Google Maps SDK app.
+Rota Auto receives Android Auto video on the phone and streams it over the motorcycle's Wi-Fi connection to the Tripper Dash. Maps and compatible media apps run through Android Auto. Rota Auto handles the connection, display adaptation and motorcycle controls. This is the main Android Auto project, not a standalone Google Maps SDK app.
 
 ## Available in four languages
 
 **🇧🇷 Português (Brasil) · 🇺🇸 🇬🇧 English · 🇪🇸 Español · 🇮🇳 हिन्दी (Hindi)**
 
-Choose the interface language from the flag button beside Settings. The app includes a language selector; the project documentation is available in English and Portuguese.
+Choose the interface language from the flag button beside Settings. The app includes a language selector. The project documentation is available in English and Portuguese.
 
 <a href="docs/images/app-languages-live.png"><img src="docs/images/app-languages-live.png" width="260" alt="Rota Auto language selector: Brazilian Portuguese, English, Spanish and Hindi"></a>
 
@@ -37,53 +42,26 @@ Real photos of Rota Auto running on a Guerrilla 450. The **Guerrilla logo, infor
   </tr>
 </table>
 
-## In the app
+## Bike connection
 
-Screenshots captured directly on the phone on **November 17, 2026**, running **0.1.47**, with the **interface in English** in both README versions. Click an image to enlarge it. The actions and values shown are customizable examples, not factory defaults.
+Use **Disconnect** to leave Android Auto running on your phone, or **Stop all** to end both connections. The Wi-Fi icon opens the network picker for another bike.
 
-<table>
-  <tr><th>Connect</th><th>Profiles and control modes</th><th>Custom controls</th></tr>
-  <tr>
-    <td><a href="docs/images/app-connect-live.png"><img src="docs/images/app-connect-live.png" width="240" alt="Current Rota Auto connection screen"></a></td>
-    <td><a href="docs/images/app-menu-settings.png"><img src="docs/images/app-menu-settings.png" width="240" alt="Traditional mode, menu mode and renameable profiles"></a></td>
-    <td><a href="docs/images/app-controls.png"><img src="docs/images/app-controls.png" width="240" alt="Button actions and control preview options"></a></td>
-  </tr>
-</table>
-
-<details>
-<summary>View the circular control preview</summary>
-
-<a href="docs/images/app-command-preview.png"><img src="docs/images/app-command-preview.png" width="280" alt="Circular preview of the selected profile's controls"></a>
-
-</details>
+In **Settings → Bike connection**, choose **Automatic** (default), **Gradual** or **Custom** (2–32 seconds). The app keeps retrying a saved bike and dashboard authentication until connected or stopped. Optional **Auto stop** stops both services after 2–30 minutes without seeing the bike’s network. Detecting it resets the timer even before connection. Android Wi-Fi scan limits can delay detection.
 
 ## Display customization
 
-Adjust image fitting, distortion, size and position, the motorcycle logo and the information widget. The logo and widget are optional. These screenshots show the live phone preview and display simulator with Spotify, without exposing a location. The Guerrilla logo and widget shown are optional customizations.
+The dashboard preview shows your changes as you make them. The logo and phone information widget are optional.
 
 <table>
-  <tr><th>Image fitting and distortion</th><th>Motorcycle logo</th><th>Information widget</th></tr>
+  <tr><th>Image and framing</th></tr>
   <tr>
-    <td><a href="docs/images/app-geometry-live.png"><img src="docs/images/app-geometry-live.png" width="240" alt="Image distortion, width, height and position settings"></a></td>
-    <td><a href="docs/images/app-logo-live.png"><img src="docs/images/app-logo-live.png" width="240" alt="Optional Himalayan, Guerrilla or Bear logo with size and position settings"></a></td>
-    <td><a href="docs/images/app-widget-live.png"><img src="docs/images/app-widget-live.png" width="240" alt="Optional linear or square widget with size and height controls"></a></td>
+    <td><a href="docs/images/app-geometry-live.png"><img src="docs/images/app-geometry-live.png" width="240" alt="Image and framing"></a></td>
   </tr>
 </table>
 
-<details>
-<summary>View taskbar options and image modes</summary>
-
-<a href="docs/images/app-customization-live.png"><img src="docs/images/app-customization-live.png" width="280" alt="Taskbar visibility, display duration and image modes"></a>
-
-</details>
-
 ## Updates
 
-Version **0.1.50** organizes the interface into **Connect, Navigate, Display, Controls and Settings**, with the language selector beside them. Display customization works without starting Android Auto, using a white offline preview with a gray logo. Updates now share the settings layout. Both command wheels use action icons, ochre buttons, white borders and narrow translucent separators. Existing profiles and settings are preserved. The screenshots below document earlier versions.
-
-Open **Settings → Updates** to check, download and install releases from this repository. Automatic checks are enabled by default when opening the app, at most once every six hours; they can be disabled. Downloads are started by the user. Android asks you to allow installs from Rota Auto and confirm installation. The updater checks the APK checksum, package, newer version and matching signing certificate before installation. Settings are kept.
-
-Version **0.1.48** adds a full-width black taskbar background, optional return to traditional Profile 1 after 15 seconds without input, and the current street in the native title during navigation when Android Auto supplies it. Missing street data falls back to “Android Auto”; the next-turn street is never substituted. **Smoothness + performance** is the recommended 12 fps / 200 kb/s factory preset.
+Open **Settings → Updates** to check, download and install releases from this repository. Automatic checks are enabled by default when opening the app, at most once every six hours. They can be disabled. Downloads are started by the user. Android asks you to allow installs from Rota Auto and confirm installation. The updater checks the APK checksum, package, newer version and matching signing certificate before installation. Settings are kept.
 
 ## Features
 
