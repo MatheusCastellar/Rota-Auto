@@ -18,7 +18,7 @@ Captured on a phone running **Rota Auto 0.1.54** in English. Select an image to 
   </tr>
 </table>
 
-Created by **Matheus Castellar**. A free, community project developed for riders, with no Rota Auto account required. Current source version: **0.1.54**.
+Created by **Matheus Castellar**. A free, community project developed for riders, with no Rota Auto account required. Current source version: **0.1.55**.
 
 Rota Auto receives Android Auto video on the phone and streams it over the motorcycle's Wi-Fi connection to the Tripper Dash. Maps and compatible media apps run through Android Auto. Rota Auto handles the connection, display adaptation and motorcycle controls. This is the main Android Auto project, not a standalone Google Maps SDK app.
 
@@ -46,7 +46,7 @@ Real photos of Rota Auto running on a Guerrilla 450. The **Guerrilla logo, infor
 
 Use **Disconnect** to leave Android Auto running on your phone, or **Stop all** to end both connections. The Wi-Fi icon opens the network picker for another bike.
 
-In **Settings → Bike connection**, choose **Automatic** (default), **Gradual** or **Custom** (2–32 seconds). The app keeps retrying a saved bike and dashboard authentication until connected or stopped. Optional **Auto stop** stops both services after 2–30 minutes without seeing the bike’s network. Detecting it resets the timer even before connection. Android Wi-Fi scan limits can delay detection.
+In **Settings → Bike connection**, choose **Default** or **Custom**. Default adjusts retry timing to Wi-Fi availability and dashboard responses. Custom applies the same 2–32 second delay to Wi-Fi and authentication retries. Android may take additional time to complete each Wi-Fi request. The app keeps retrying a saved bike and dashboard authentication until connected or stopped. Optional **Auto stop** stops both services after 2–30 minutes without seeing the bike’s network. Detecting it resets the timer even before connection. Android Wi-Fi scan limits can delay detection.
 
 <table>
   <tr><th>Settings</th><th>Reconnection and auto stop</th><th>Frame rate and bitrate</th></tr>
@@ -150,7 +150,7 @@ The source contains a **public receiver interoperability certificate/key fixture
 
 Distributed under **GNU AGPL v3**; see [LICENSE](LICENSE). Attribution and component licenses are preserved in [NOTICE](NOTICE) and [licenses/](licenses/).
 
-Thanks to [OpenDash](https://github.com/Nukeio/open-dash), [NorthStar](https://github.com/adityadasika21/NorthStar), [better-dash](https://github.com/norbertFeron/better-dash), [Open Headunit](https://github.com/andreknieriem/open-headunit), [WayFindR Dash Bridge](https://github.com/1857rebels/WayFindR-Dash-Bridge) and [Bootstrap Icons](https://github.com/twbs/icons). See NOTICE for revisions, authors and the scope of reused components.
+Thanks to [OpenDash](https://github.com/Nukeio/open-dash), [NorthStar](https://github.com/adityadasika21/NorthStar), [better-dash](https://github.com/norbertFeron/better-dash), [Open Headunit](https://github.com/andreknieriem/open-headunit), [WayFindR Dash Bridge](https://github.com/1857rebels/WayFindR-Dash-Bridge), [REau by murkiriel](https://github.com/murkiriel/reau) and [Bootstrap Icons](https://github.com/twbs/icons). See NOTICE for revisions, authors and the scope of reused components.
 
 Royal Enfield, motorcycle model logos, Android Auto, Google Maps, WhatsApp and YouTube belong to their respective owners. Third-party trademarks are not relicensed by the code license. This project is not affiliated with or endorsed by those companies.
 

@@ -33,6 +33,8 @@ class ScreenOrganizationTest {
             timer.performClick()
             assertEquals(19,prefs.getInt("bike-auto-stop-minutes",0))
             assertEquals(View.GONE,(interval.parent as View).visibility)
+            assertTrue(tree.filterIsInstance<RadioButton>().single { it.text=="Padrão" }.isChecked)
+            assertFalse(tree.filterIsInstance<RadioButton>().any { it.text=="Gradual" })
             tree.filterIsInstance<RadioButton>().single { it.text=="Personalizável" }.performClick()
             assertEquals(View.VISIBLE,(interval.parent as View).visibility)
             assertEquals(listOf(2,12,32),listOf(interval.min,interval.progress,interval.max))

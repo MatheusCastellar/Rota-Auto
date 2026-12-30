@@ -69,6 +69,7 @@ internal object SettingsImport {
                 options[key]=when {
                     key in ProfileNames.keys -> { require(value is String && value.length<=200) { "Nome inválido." }; ProfileNames.clean(value) }
                     key==MenuControls.ACTIVE && integer(value)==4 -> 1 // older four-profile backups
+                    key==BikeConnectionOptions.MODE && value in listOf("AUTOMATIC","GRADUAL") -> ReconnectMode.DEFAULT.name
                     key in MenuControls.appKeys -> { require(value is String && CarApplications.validPackage(value)) { "Aplicativo inválido no arquivo." }; value }
                     key in booleans -> { require(value is Boolean) { "Opção inválida: $key" }; value }
                     key in enums -> { require(value is String && value in enums.getValue(key)) { "Opção inválida: $key" }; value }

@@ -84,3 +84,7 @@ Revision 2e6fb4617d06e46715cde179452dd5048b430783
 Copyright (c) 2026 Rebellion; MIT, license in licenses/WayFindR-Dash-Bridge-MIT.txt.
 Reference for separate map/media joystick codes, AA media status fields and app keys,
 and guarded now-playing shortcut. Recognition adapted to Rota Auto's own geometry.
+
+REau by murkiriel
+https://github.com/murkiriel/reau/tree/07ddd0a6cd479ca576e060392c1b4780ee838389
+Reference for Wi-Fi reconnection timing and dashboard authentication retries in Rota Auto 0.1.55.

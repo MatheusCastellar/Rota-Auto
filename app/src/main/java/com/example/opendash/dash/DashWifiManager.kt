@@ -11,6 +11,7 @@ import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.PatternMatcher
+import android.os.SystemClock
 import com.example.opendash.util.DebugLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -50,7 +51,6 @@ class DashWifiManager(
 ) {
     companion object {
         private const val TAG              = "DashWifiManager"
-        private const val CONNECT_TIMEOUT  = 40_000
         // Android returns this sentinel from WifiInfo.getSsid() when it can't read the SSID.
         private const val WifiManagerUnknownSsid = "<unknown ssid>"
     }
@@ -72,6 +72,8 @@ class DashWifiManager(
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var reconnectJob: Job? = null
     private var healthJob:Job?=null
+    private var scanJob:Job?=null
+    private val radio by lazy { context.applicationContext.getSystemService(WifiManager::class.java) }
     private val recovery=ConnectionRecovery()
     private var wantConnected = false
     private var pendingSsid = ""
@@ -89,7 +91,9 @@ class DashWifiManager(
 
     internal fun configureRecovery(mode:ReconnectMode,seconds:Int) {
         recovery.configure(mode,seconds)
-        if(wantConnected && reconnectJob?.isActive==true && networkCallback==null) scheduleReconnect()
+        if(!wantConnected || network!=null || pendingPrefix) return
+        if(reconnectJob?.isActive==true && networkCallback==null) scheduleReconnect()
+        else watchForReturn()
     }
 
     // ── Public API ────────────────────────────────────────────────────────
@@ -109,7 +113,7 @@ class DashWifiManager(
         pendingPassword  = password
         pendingPrefix    = prefixMatch
         resolvedSsid     = null
-        requestNetwork()
+        requestNetwork(allowExisting = networkCallback==null && network==null)
     }
 
     /**
@@ -147,13 +151,23 @@ class DashWifiManager(
 
     // ── Internal ──────────────────────────────────────────────────────────
 
-    private fun requestNetwork() {
+    private fun requestNetwork(allowExisting:Boolean=false) {
         release()
         DebugLog.i(TAG) {
             "Requesting WiFi: '$pendingSsid' " +
                 "(${if (pendingPrefix) "prefix" else "exact"}, password=${if (pendingPassword.isBlank()) "none" else "set"})"
         }
         _state.value = WifiState(status = WifiConnStatus.REQUESTING, ssid = pendingSsid)
+        if(!pendingPrefix && recovery.policy.customMs==null && radioOff()) {
+            val waiting=generation
+            reconnectJob=scope.launch {
+                do { delay(1000) } while(wantConnected && waiting==generation && radioOff())
+                if(!wantConnected || waiting!=generation) return@launch
+                reconnectJob=null
+                requestNetwork()
+            }
+            return
+        }
 
         val specBuilder = WifiNetworkSpecifier.Builder()
         if (pendingPrefix) specBuilder.setSsidPattern(PatternMatcher(pendingSsid, PatternMatcher.PATTERN_PREFIX))
@@ -177,7 +191,8 @@ class DashWifiManager(
                 if (token != generation || !wantConnected) return
                 this@DashWifiManager.network = network
                 reconnectJob?.cancel()
-                recovery.reset()
+                scanJob?.cancel()
+                recovery.reset(connected=true)
                 watchNetwork(network,token)
                 val resolved = resolveSsid(network)
                 DebugLog.i(TAG) {
@@ -242,11 +257,11 @@ class DashWifiManager(
 
             override fun onUnavailable() {
                 if (token != generation) return
-                val retry=recovery.unavailableRetry(pendingPrefix)
-                if(wantConnected && retry!=null) {
+                if(wantConnected && !pendingPrefix) {
+                    val strong=latestSighting()?.takeIf { it.level>=-75 }?.timestamp?.div(1000L)
                     release()
                     _state.value=WifiState(WifiConnStatus.REQUESTING,pendingSsid,"Procurando novamente a moto salva…")
-                    scheduleReconnect(retry)
+                    scheduleReconnect(strong)
                     return
                 }
                 DebugLog.w(TAG) { "WiFi unavailable — SSID not found or user declined" }
@@ -273,6 +288,11 @@ class DashWifiManager(
             }
         }
 
+        // A network just released by a previous request may still be listed while being torn down.
+        // Only adopt an existing connection upon an initial, exact-SSID connect.
+        if(allowExisting && !pendingPrefix && recovery.policy.customMs==null) {
+            alreadyJoined()?.let { delegate.onAvailable(it); return }
+        }
         // API 31+ redacts SSID unless location data is explicitly requested in callbacks.
         val cb = if (Build.VERSION.SDK_INT >= 31) object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
             override fun onAvailable(n: Network) = delegate.onAvailable(n)
@@ -287,15 +307,16 @@ class DashWifiManager(
             // onCapabilitiesChanged after the Settings UI closes (the binder gets GC'd).
             val handler = android.os.Handler(android.os.Looper.getMainLooper())
             // The picker belongs to the rider. A saved network can renew its request on timeout.
-            if(pendingPrefix) cm.requestNetwork(request,cb,handler)
-            else cm.requestNetwork(request, cb, handler, CONNECT_TIMEOUT)
+            recovery.requesting(SystemClock.elapsedRealtime(), !pendingPrefix && latestSighting()!=null)
+            cm.requestNetwork(request,cb,handler,recovery.requestTimeoutMs(pendingPrefix))
+            watchForReturn()
 
         } catch (e: Exception) {
             DebugLog.e(TAG, { "requestNetwork threw: ${e.message}" }, e)
             if(wantConnected && !pendingPrefix && e !is SecurityException && e !is IllegalArgumentException) {
                 release()
                 _state.value=WifiState(WifiConnStatus.REQUESTING,pendingSsid,"Procurando novamente a moto salva…")
-                scheduleReconnect(recovery.unavailableRetry(false)!!)
+                scheduleReconnect()
                 return
             }
             _state.value = WifiState(
@@ -305,6 +326,19 @@ class DashWifiManager(
             )
         }
     }
+
+    private fun radioOff()=runCatching { radio.wifiState==WifiManager.WIFI_STATE_DISABLED }.getOrDefault(false)
+
+    @Suppress("DEPRECATION")
+    private fun alreadyJoined():Network?=runCatching {
+        cm.allNetworks.firstOrNull { n ->
+            cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)==true &&
+                (matches(resolveSsid(n)) || (n==cm.activeNetwork && tryReadSsidFromActiveWifi()==pendingSsid)) &&
+                cm.getLinkProperties(n)?.linkAddresses?.any {
+                    it.address is java.net.Inet4Address && !it.address.isLinkLocalAddress && !it.address.isAnyLocalAddress
+                }==true
+        }
+    }.getOrNull()
 
     private fun waitForSsid(selected:Network,token:Int) {
         scope.launch {
@@ -329,13 +363,55 @@ class DashWifiManager(
         }
     }
 
-    private fun scheduleReconnect(waitMs:Long=recovery.lostDelay()) {
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun latestSighting():android.net.wifi.ScanResult? {
+        if(recovery.policy.customMs!=null || pendingPrefix) return null
+        val now=SystemClock.elapsedRealtime()
+        return runCatching {
+            radio.scanResults.filter { it.SSID==pendingSsid && it.timestamp>0 &&
+                now-it.timestamp/1000L in 0..15_000L }.maxByOrNull { it.timestamp }
+        }.getOrNull()
+    }
+
+    // Read Android's existing results. Do not request extra scans or interrupt an association.
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun watchForReturn() {
+        scanJob?.cancel()
+        if(pendingPrefix || recovery.policy.customMs!=null || network!=null) return
+        val token=generation
+        scanJob=scope.launch {
+            while(wantConnected && token==generation && network==null) {
+                delay(1000)
+                if(token!=generation || !wantConnected || network!=null) return@launch
+                val seen=latestSighting() ?: continue
+                val joining=runCatching {
+                    val info=radio.connectionInfo
+                    info?.ssid?.trim('"')==pendingSsid && info.supplicantState.name in
+                        setOf("ASSOCIATING","ASSOCIATED","AUTHENTICATING","FOUR_WAY_HANDSHAKE","GROUP_HANDSHAKE","COMPLETED")
+                }.getOrDefault(false)
+                if(recovery.expedite(SystemClock.elapsedRealtime(),seen.timestamp/1000L,
+                        reconnectJob?.isActive==true,joining,seen.level>=-75)) {
+                    reconnectJob?.cancel(); reconnectJob=null
+                    requestNetwork()
+                    return@launch
+                }
+            }
+        }
+    }
+
+    private fun scheduleReconnect(strongSeenAt:Long?=null) {
         reconnectJob?.cancel()
+        val now=SystemClock.elapsedRealtime()
+        recovery.failed(now,strongSeenAt)
+        val waitMs=recovery.waitMs(now)
         reconnectJob = scope.launch {
             delay(waitMs)
             reconnectJob=null
             if (wantConnected) requestNetwork()
         }
+        watchForReturn()
     }
 
     private fun watchNetwork(selected:Network,token:Int) {
@@ -392,6 +468,7 @@ class DashWifiManager(
     }.getOrNull()
 
     private fun release() {
+        scanJob?.cancel(); scanJob=null
         healthJob?.cancel(); healthJob=null
         generation++
         networkCallback?.let { runCatching { cm.unregisterNetworkCallback(it) } }

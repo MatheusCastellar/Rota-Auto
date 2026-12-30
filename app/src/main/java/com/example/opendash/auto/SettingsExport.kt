@@ -32,7 +32,9 @@ internal object SettingsExport {
             val options=JSONObject()
             prefs.all.toSortedMap().forEach { (key,value) ->
                 if(key in SettingsImport.optionKeys) {
-                    if(value is Boolean || value is Number || value is String) options.put(key,value)
+                    if(key==com.example.opendash.dash.BikeConnectionOptions.MODE)
+                        options.put(key,com.example.opendash.dash.BikeConnectionOptions.mode(prefs).name)
+                    else if(value is Boolean || value is Number || value is String) options.put(key,value)
                 }
             }
             val calibration=JSONObject()

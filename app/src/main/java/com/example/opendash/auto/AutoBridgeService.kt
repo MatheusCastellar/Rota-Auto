@@ -73,7 +73,7 @@ class AutoBridgeService:Service() {
     @Volatile private var videoReady=false
     private var panelStop:Job?=null
     private var panelRecoveryJob:Job?=null
-    private val panelRecovery=ConnectionRecovery()
+    private val panelRecovery=PanelRecovery()
     private val bikePresence by lazy {
         BikePresence(this,scope,{ wifi.network!=null },{ BikeConnectionOptions.minutes(controlPreferences) }) {
             if(!ending && wifi.network==null) {
@@ -155,7 +155,7 @@ class AutoBridgeService:Service() {
         val seconds=BikeConnectionOptions.seconds(controlPreferences)
         dash.retryPolicy=RetryPolicy(mode,seconds)
         wifi.configureRecovery(mode,seconds)
-        panelRecovery.configure(mode,seconds)
+        panelRecovery.reset()
         if(panelRecoveryJob?.isActive==true && dash.state.value==DashState.ERROR) {
             panelRecoveryJob?.cancel()
             schedulePanelRecovery()
@@ -169,7 +169,7 @@ class AutoBridgeService:Service() {
     private fun schedulePanelRecovery() {
         if(ending || !wantBike || panelRecoveryJob?.isActive==true) return
         panelRecoveryJob=scope.launch {
-            val wait=panelRecovery.lostDelay()
+            val wait=panelRecovery.delayMs(SystemClock.elapsedRealtime(),dash.retryPolicy)
             delay(wait)
             if(ending || !wantBike || wifi.state.value.status!=WifiConnStatus.CONNECTED) return@launch
             disconnectPanel(); panelStop?.join()

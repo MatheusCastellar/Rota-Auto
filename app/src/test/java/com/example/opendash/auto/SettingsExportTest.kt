@@ -12,6 +12,21 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class SettingsExportTest {
+    @Test fun legacyRetrySettingsMigrateWithoutChangingTheCustomInterval() {
+        val app=RuntimeEnvironment.getApplication()
+        val p=app.getSharedPreferences("auto-controls-options",Context.MODE_PRIVATE)
+        for(mode in listOf("AUTOMATIC","GRADUAL","CUSTOM")) {
+            p.edit().putString("bike-reconnect-mode",mode).putInt("bike-reconnect-seconds",17).commit()
+            val root=JSONObject(SettingsExport.create(app,false))
+            val expected=if(mode=="CUSTOM") mode else "DEFAULT"
+            assertEquals(expected,root.getJSONObject("options").getString("bike-reconnect-mode"))
+            root.getJSONObject("options").put("bike-reconnect-mode",mode)
+            p.edit().clear().commit()
+            SettingsImport.apply(app,SettingsImport.parse(root.toString()))
+            assertEquals(expected,p.getString("bike-reconnect-mode",null))
+            assertEquals(17,p.getInt("bike-reconnect-seconds",0))
+        }
+    }
     @Test fun oldBackupMigratesOutsideActionsAndDoesNotOverwriteOtherProfilesOnSingleImport() {
         val app=RuntimeEnvironment.getApplication()
         val prefs=app.getSharedPreferences("auto-controls-options",Context.MODE_PRIVATE)

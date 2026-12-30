@@ -487,7 +487,7 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         root.addView(text("Guardamos uma cópia antes de importar configurações ou restaurar vídeo e perfis. Ela fica somente neste celular.",13f))
         button("Créditos") {
             AlertDialog.Builder(this).setTitle(L("Rota Auto"))
-                .setMessage(L("Por Matheus Castellar.\n\nBaseado em Open Headunit, OpenDash, NorthStar e better-dash. Referências: WayFindr e Dash Bridge.\n\nCódigo aberto · AGPL-3.0.\nSem vínculo com Google ou Royal Enfield."))
+                .setMessage(L("Por Matheus Castellar.\n\nBaseado em Open Headunit, OpenDash, NorthStar e better-dash. Referências: WayFindr e Dash Bridge.\n\nREau, de murkiriel, inspirou a reconexão e a autenticação do painel.\n\nCódigo aberto · AGPL-3.0.\nSem vínculo com Google ou Royal Enfield."))
                 .setPositiveButton(L("Fechar"),null)
                 .setNeutralButton(L("Licenças")) { _,_ ->
                     val content=TextView(this).apply {
@@ -1276,11 +1276,10 @@ class AutoActivity:Activity(),TextureView.SurfaceTextureListener {
         val help=caption("")
         fun showMode(mode:ReconnectMode) {
             interval.visibility=if(mode==ReconnectMode.CUSTOM) View.VISIBLE else View.GONE
-            help.text=when(mode) {
-                ReconnectMode.AUTOMATIC -> "A espera varia conforme a falha."
-                ReconnectMode.GRADUAL -> "10 tentativas a cada 2 s, 4 a cada 8 s, 1 após 16 s e as demais a cada 32 s."
-                ReconnectMode.CUSTOM -> "Escolha a espera entre tentativas."
-            }
+            help.text=L(when(mode) {
+                ReconnectMode.DEFAULT -> "O intervalo se adapta ao sinal do Wi-Fi e à resposta do painel."
+                ReconnectMode.CUSTOM -> "A mesma espera vale para novas tentativas de Wi-Fi e autenticação."
+            })
         }
         val current=BikeConnectionOptions.mode(prefs)
         val modes=RadioGroup(this).apply {

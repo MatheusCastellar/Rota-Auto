@@ -16,6 +16,15 @@ import org.robolectric.annotation.ConscryptMode
 @Config(sdk = [35])
 @ConscryptMode(ConscryptMode.Mode.OFF) // Host JCE avoids Windows signed-provider verification failure.
 class DashAuthRetryTest {
+    @Test fun switchingToCustomCancelsWindowAndBackStartsAFreshOne() = runBlocking {
+        var time=0L
+        val sent=mutableListOf<Pair<Long,Boolean>>()
+        assertFalse(awaitDashAuthentication({
+            if(time in 4000L until 26000L) RetryPolicy(ReconnectMode.CUSTOM,20) else RetryPolicy()
+        },{time},{time+=it},{true},{false}) { sent+=time to it })
+        assertEquals(41000L,time)
+        assertEquals(listOf(3000L to true,23000L to false,26000L to true),sent.take(3))
+    }
     @Test fun customIntervalCanExceedTheOldDeadlineAndChangeWhileWaiting() = runBlocking {
         var time=0L
         var policy=RetryPolicy(ReconnectMode.CUSTOM,32)
@@ -48,7 +57,7 @@ class DashAuthRetryTest {
         assertFalse(sessionKey.contentEquals(auth.sessionKey!!))
     }
 
-    @Test fun lostInitialReplyIsRetriedAfterTwoSecondsAndStopsOnConfirmation() = runBlocking {
+    @Test fun lostInitialReplyIsRetriedAfterThreeSecondsAndStopsOnConfirmation() = runBlocking {
         var time = 0L
         var confirmed = false
         val retries = mutableListOf<Long>()
@@ -56,17 +65,42 @@ class DashAuthRetryTest {
             retries += time
             confirmed = true
         })
-        assertEquals(listOf(2_000L), retries)
+        assertEquals(listOf(3_000L), retries)
     }
 
-    @Test fun silentDashContinuesAtThirtyTwoSecondsUntilLateConfirmation() = runBlocking {
+    @Test fun defaultRenewsSilentSessionAfterFourGreetings() = runBlocking {
         var time = 0L
         val retries = mutableListOf<Long>()
-        val policy=RetryPolicy(ReconnectMode.GRADUAL)
-        assertTrue(awaitDashAuthentication({ policy }, { time }, { time += it }, { true }, { retries.size==30 }) {
+        assertFalse(awaitDashAuthentication({ RetryPolicy() }, { time }, { time += it }, { true }, { false }) {
+            assertTrue(it)
             retries += time
         })
-        assertEquals(List(10){2000L}+List(4){8000L}+16000L+List(15){32000L},(listOf(0L)+retries).zipWithNext { a,b -> b-a })
+        assertEquals(listOf(3000L,6000L,9000L,12000L),retries)
+        assertEquals(15000L,time)
+    }
+    @Test fun startingPanelRetriesAtTwoSecondsThenImmediatelyOnReadiness() = runBlocking {
+        var time=0L
+        val events=PanelStartup()
+        val sent=mutableListOf<Long>()
+        events.receive(1,1,byteArrayOf(75,49,71,0,21),0)
+        assertEquals(20000L,events.windowEnd(0))
+        assertTrue(awaitDashAuthentication({RetryPolicy()},{time},{time+=it},{true},{sent.size==4},events){
+            sent+=time
+        })
+        assertEquals(listOf(2000L,4000L,5000L,8000L),sent)
+    }
+    @Test fun noticeIsUsedOnceAndPartialReplyStopsGreetings() = runBlocking {
+        var time=0L
+        val events=PanelStartup()
+        val sent=mutableListOf<Long>()
+        events.receive(1,1,byteArrayOf(75,49,71,0,1),0)
+        assertEquals(30000L,events.windowEnd(0))
+        assertTrue(awaitDashAuthentication({RetryPolicy()},{time},{
+            time+=it
+            if(time in 500L..800L) events.receive(9,6,byteArrayOf(85),time)
+            if(time==1000L) events.receive(7,0,byteArrayOf(1),time)
+        },{true},{time>=20000},events){sent+=time})
+        assertEquals(listOf(500L),sent)
     }
 
     @Test fun replacedTransportCannotRetryOrSucceedFromOldConfirmation() = runBlocking {

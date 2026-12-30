@@ -18,7 +18,7 @@ Capturas feitas no celular com o **Rota Auto 0.1.54** em inglês. Toque nas imag
   </tr>
 </table>
 
-Feito por **Matheus Castellar**. Projeto gratuito, da comunidade e sem fins lucrativos, desenvolvido para motociclistas, sem exigir conta no Rota Auto. Versão atual do código: **0.1.54**.
+Feito por **Matheus Castellar**. Projeto gratuito, da comunidade e sem fins lucrativos, desenvolvido para motociclistas, sem exigir conta no Rota Auto. Versão atual do código: **0.1.55**.
 
 O Rota Auto recebe o vídeo do Android Auto no celular e o transmite pela rede Wi-Fi da moto para o Tripper Dash. Mapas e aplicativos de mídia compatíveis funcionam pelo Android Auto. O Rota Auto cuida da conexão, da adaptação da imagem e dos comandos da moto. Este é o projeto principal com Android Auto, não um aplicativo independente do SDK do Google Maps.
 
@@ -46,7 +46,7 @@ Fotos reais do Rota Auto funcionando em uma Guerrilla 450. A **logo Guerrilla, o
 
 Use **Desconectar** para manter o Android Auto funcionando no celular ou **Parar tudo** para encerrar as duas conexões. O ícone de Wi-Fi permite escolher outra moto.
 
-Em **Ajustes → Conexão com a moto**, escolha **Automático** (padrão), **Gradual** ou **Personalizável** (2 a 32 segundos). O app continua tentando reconectar à moto salva e autenticar o painel até conseguir ou ser interrompido. A opção **Esqueci ligado** encerra os dois serviços após 2 a 30 minutos sem detectar a rede da moto. A contagem zera se a rede reaparecer, mesmo sem conexão. Os limites de busca do Android podem atrasar a detecção.
+Em **Ajustes → Conexão com a moto**, escolha **Padrão** ou **Personalizável**. No Padrão, o intervalo se adapta à disponibilidade do Wi-Fi e à resposta do painel. No Personalizável, a mesma pausa de 2 a 32 segundos vale para novas tentativas de Wi-Fi e autenticação. O Android pode levar mais tempo para concluir cada pedido de Wi-Fi. O app continua tentando reconectar à moto salva e autenticar o painel até conseguir ou ser interrompido. A opção **Esqueci ligado** encerra os dois serviços após 2 a 30 minutos sem detectar a rede da moto. A contagem zera se a rede reaparecer, mesmo sem conexão. Os limites de busca do Android podem atrasar a detecção.
 
 <table>
   <tr><th>Ajustes</th><th>Reconexão e desligamento automático</th><th>FPS e taxa de transmissão</th></tr>
@@ -151,7 +151,7 @@ O código inclui um **certificado e uma chave públicos de interoperabilidade do
 
 Distribuído sob **GNU AGPL v3**; consulte [LICENSE](LICENSE). As atribuições e licenças dos componentes estão em [NOTICE](NOTICE) e [licenses/](licenses/).
 
-Agradecimentos a [OpenDash](https://github.com/Nukeio/open-dash), [NorthStar](https://github.com/adityadasika21/NorthStar), [better-dash](https://github.com/norbertFeron/better-dash), [Open Headunit](https://github.com/andreknieriem/open-headunit), [WayFindR Dash Bridge](https://github.com/1857rebels/WayFindR-Dash-Bridge) e [Bootstrap Icons](https://github.com/twbs/icons). O NOTICE informa revisões, autores e quais componentes foram aproveitados.
+Agradecimentos a [OpenDash](https://github.com/Nukeio/open-dash), [NorthStar](https://github.com/adityadasika21/NorthStar), [better-dash](https://github.com/norbertFeron/better-dash), [Open Headunit](https://github.com/andreknieriem/open-headunit), [WayFindR Dash Bridge](https://github.com/1857rebels/WayFindR-Dash-Bridge), [REau, de murkiriel](https://github.com/murkiriel/reau) e [Bootstrap Icons](https://github.com/twbs/icons). O NOTICE informa revisões, autores e quais componentes foram aproveitados.
 
 Royal Enfield, logos dos modelos, Android Auto, Google Maps, WhatsApp e YouTube pertencem aos respectivos titulares. A licença do código não concede direitos sobre essas marcas. O projeto não é afiliado nem endossado por essas empresas.
 

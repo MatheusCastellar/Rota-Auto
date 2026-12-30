@@ -41,6 +41,7 @@ class DashSession internal constructor(private val scope: CoroutineScope,
     private var auth: DashAuth? = null
     @Volatile private var authConfirmed = false
     @Volatile internal var retryPolicy = RetryPolicy()
+    @Volatile private var startup=PanelStartup()
 
     var onButton: ((Byte) -> Unit)? = null
     var onButtonPacket: ((ByteArray) -> Unit)? = null
@@ -258,24 +259,27 @@ class DashSession internal constructor(private val scope: CoroutineScope,
                 return
             }
 
-            auth = DashAuth(ssid)
-            ConnectionDiagnostics.authenticated=false
-            ConnectionDiagnostics.lastDecoded=0
-            authConfirmed = false
+            val sessionAuth=DashAuth(ssid)
+            val timing=PanelStartup()
+            synchronized(this) {
+                if(token!=sessionGeneration || socket!==sock) return
+                auth=sessionAuth
+                startup=timing
+                ConnectionDiagnostics.authenticated=false
+                ConnectionDiagnostics.lastDecoded=0
+                authConfirmed=false
 
-            // RX loop MUST be running before the burst (early pubkey + no ICMP).
-            launchReceiveLoop(sock)
-            // 1 Hz status heartbeat throughout the session.
-            launchStatusHeartbeat(sock)
-
-            _state.value = DashState.AUTHENTICATING
+                // RX loop MUST be running before the burst (early pubkey + no ICMP).
+                _state.value = DashState.AUTHENTICATING
+                launchReceiveLoop(sock)
+                launchStatusHeartbeat(sock)
+            }
             DebugLog.i(TAG) { "Sending initial burst…" }
             for (pkt in DashCommands.initialBurst(HOSTNAME)) {
                 send(sock,pkt)
                 delay(BURST_PAUSE)
             }
 
-            val sessionAuth = auth ?: return
             var silentRetries = 0
             val authenticated = awaitDashAuthentication(
                 policy = { retryPolicy },
@@ -283,15 +287,26 @@ class DashSession internal constructor(private val scope: CoroutineScope,
                 pause = { delay(it) },
                 current = { token == sessionGeneration && sock === socket },
                 confirmed = { authConfirmed },
-                retry = {
+                startup = timing,
+                retry = { fullGreeting ->
                     if (!authConfirmed && token == sessionGeneration && sock === socket) {
-                        send(sock, sessionAuth.retryPacket())
+                        if(fullGreeting) {
+                            for(packet in DashCommands.initialBurst(HOSTNAME)) {
+                                if(authConfirmed || timing.responding || sock!==socket) break
+                                send(sock,packet)
+                                delay(BURST_PAUSE)
+                            }
+                        } else send(sock, sessionAuth.retryPacket())
                         silentRetries++
                         ConnectionDiagnostics.event("Repetindo autenticação no painel · tentativa $silentRetries")
                     }
                 },
             )
-            if (!authenticated || token != sessionGeneration || sock !== socket) return
+            if (token != sessionGeneration || sock !== socket) return
+            if (!authenticated && !authConfirmed) {
+                fail("Renovando sessão de autenticação",sock)
+                return
+            }
             DebugLog.i(TAG) { "Authenticated ✓" }
 
             // Keep native navigation active for outside-map inputs. Hide only its glyph.
@@ -380,6 +395,8 @@ class DashSession internal constructor(private val scope: CoroutineScope,
         }
         if (!onlyAcks) DebugLog.i(TAG) { "RX RAW (${pkt.size}B): ${pkt.toHexFull()}" }
         for (tlv in tlvs) {
+            if(sock!==socket) return
+            if(!authConfirmed) startup.receive(tlv.type,tlv.sub,tlv.value,android.os.SystemClock.elapsedRealtime())
             // ── Auth (07 xx) ──
             if (tlv.type == 0x07) {
                 when (val ev = auth?.ingest(tlv)) {
@@ -390,8 +407,8 @@ class DashSession internal constructor(private val scope: CoroutineScope,
                     AuthEvent.Confirmed -> { authConfirmed = true; ConnectionDiagnostics.authenticated=true; ConnectionDiagnostics.event("Autenticação confirmada pelo painel") }
                     AuthEvent.Rejected -> {
                         ConnectionDiagnostics.event("Painel recusou autenticação")
-                        // The pending retry loop will request a fresh handshake at the selected interval.
                         auth?.reset()
+                        startup.rejected()
                         if(authConfirmed) fail("Painel solicitou nova autenticação",sock)
                     }
                     else -> {}

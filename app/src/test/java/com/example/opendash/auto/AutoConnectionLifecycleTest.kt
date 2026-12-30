@@ -18,6 +18,47 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class AutoConnectionLifecycleTest {
+    @Test fun defaultUsesAlreadyJoinedSavedBikeWithAnAddress() {
+        val c=Robolectric.buildService(AutoBridgeService::class.java).create()
+        val service=c.get()
+        val cm=Shadows.shadowOf(service.getSystemService(ConnectivityManager::class.java))
+        val n=ShadowNetwork.newInstance(521)
+        cm.addNetwork(n,org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            NetworkInfo.DetailedState.CONNECTED,ConnectivityManager.TYPE_WIFI,0,true,true))
+        cm.setNetworkCapabilities(n,ShadowNetworkCapabilities.newInstance().apply {
+            Shadows.shadowOf(this).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            Shadows.shadowOf(this).setTransportInfo(WifiInfo.Builder().setSsid("RE_SAVED".toByteArray()).build())
+        })
+        cm.setLinkProperties(n,LinkProperties().apply {
+            val address=LinkAddress::class.java.getConstructor(java.net.InetAddress::class.java,Integer.TYPE)
+                .newInstance(java.net.InetAddress.getByName("192.168.1.2"),24)
+            setLinkAddresses(listOf(address))
+        })
+        DashConfig.get(service).ssid="RE_SAVED"
+        try {
+            service.onStartCommand(Intent(service,AutoBridgeService::class.java).setAction(AutoBridgeService.BIKE),0,1)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(cm.networkCallbacks.isEmpty())
+            assertTrue(AutoBridgeService.state.value.bike.startsWith("Wi-Fi conectado"))
+        } finally { c.destroy() }
+    }
+    @Test fun savedConnectionWaitsForRadioToComeBack() {
+        val c=Robolectric.buildService(AutoBridgeService::class.java).create()
+        val service=c.get()
+        val cm=Shadows.shadowOf(service.getSystemService(ConnectivityManager::class.java))
+        val wifi=service.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+        val looper=Shadows.shadowOf(Looper.getMainLooper())
+        DashConfig.get(service).ssid="RE_RETRY"
+        try {
+            wifi.setWifiEnabled(false)
+            service.onStartCommand(Intent(service,AutoBridgeService::class.java).setAction(AutoBridgeService.BIKE),0,1)
+            looper.idleFor(java.time.Duration.ofSeconds(10))
+            assertTrue(cm.networkCallbacks.isEmpty())
+            wifi.setWifiEnabled(true)
+            looper.idleFor(java.time.Duration.ofSeconds(1))
+            assertEquals(1,cm.networkCallbacks.size)
+        } finally { c.destroy() }
+    }
     @Test fun seeingSavedBikeWithoutJoiningItClearsTheCountdown() {
         val app=RuntimeEnvironment.getApplication()
         Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION)
@@ -159,7 +200,7 @@ class AutoConnectionLifecycleTest {
             assertFalse(AutoBridgeService.state.value.bike.startsWith("Wi-Fi conectado"))
             assertFalse(cm.networkCallbacks.contains(oldCallback))
             field("videoReady").setBoolean(service,false) // no real codecs/socket handshake in this test
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1500))
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(4))
             val current=cm.networkCallbacks.single(); assertNotSame(oldCallback,current)
             current.onAvailable(ShadowNetwork.newInstance(502))
             oldCallback.onLost(oldNetwork); oldCallback.onUnavailable()
@@ -176,10 +217,10 @@ class AutoConnectionLifecycleTest {
         DashConfig.get(service).ssid="RE_RETRY"
         try {
             service.onStartCommand(Intent(service,AutoBridgeService::class.java).setAction(AutoBridgeService.BIKE),0,1)
-            repeat(6) { attempt ->
+            repeat(6) {
                 val previous=cm.networkCallbacks.single()
                 previous.onUnavailable()
-                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(if(attempt==0) 2 else if(attempt==1) 5 else 10))
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(4))
                 assertNotSame(previous,cm.networkCallbacks.single())
                 assertTrue(AutoBridgeService.state.value.bikeError.isEmpty())
             }
